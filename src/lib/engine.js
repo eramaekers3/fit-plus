@@ -7,7 +7,7 @@
 //   weekSummary   lifts done, zone 2 minutes, hard sessions, sets per muscle
 //   e1rm, prsIn   estimated max and personal records
 
-import { EXERCISES, HOME, DAYS, DAY_IDS, PHASES, MUSCLES, LEG_MUSCLES, muscleName, exName, CARDIO_TYPES } from './program.js';
+import { EXERCISES, HOME, DAYS, dayIds, PHASES, MUSCLES, LEG_MUSCLES, muscleName, exName, CARDIO_TYPES } from './program.js';
 import { parse, addDays, weekStart } from './dates.js';
 
 /* ---------- Small helpers ---------- */
@@ -64,7 +64,7 @@ const bestE1 = (item) => Math.max(0, ...(item.log || []).map((x) => e1rm(Number(
 
 /**
  * Builds a day's workout.
- *   day:      'd1' | 'd2' | 'd3'
+ *   day:      a lift day id from DAYS ('d1' | 'd2' | 'd3', or the 2- and 4-day splits' days)
  *   date:     'YYYY-MM-DD'
  *   sessions: every session record
  *   settings: app settings (programStart, swaps, nextWeights)
@@ -102,6 +102,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
   if (minimal) notes.push({ kind: 'minimal', text: 'Minimum session: jumps and the main lift. Cut sets, not load.' });
   if (home) notes.push({ kind: 'home', text: 'Home gym version: dumbbell and home-machine stand-ins, and jumps go out instead of up (low ceiling).' });
 
+  const hasMain = DAYS[day].slots.some((sl) => sl.main);
   const items = DAYS[day].slots.map((slot, i) => {
     let exId = home ? homeSwaps[slot.ex] || HOME[slot.ex] || slot.ex : swaps[slot.ex] || slot.ex;
     const why = [];
@@ -121,6 +122,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
     if (slot.main && actsMain) {
       [sets, lo] = phase.main;
       hi = lo;
+      if (slot.maxSets) sets = Math.min(sets, slot.maxSets);
     } else if (slot.main) {
       // The main slot with a non-main stand-in (split squats): steady hypertrophy work.
       sets = 3;
@@ -173,7 +175,8 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
           sets = Math.max(1, sets - 1);
           why.push(`One set fewer: ${muscleName(worstName).toLowerCase()} sore`);
         }
-        if (minimal && !skipped) skipped = 'Minimum session';
+        // No main lift on this day (an upper hypertrophy day): the minimum keeps its first exercise.
+        if (minimal && !skipped && (hasMain || i > 0)) skipped = 'Minimum session';
       }
     }
 
@@ -350,14 +353,20 @@ export function targetFor({ exId, kind, lo, hi, date, deload, sessions, override
 
 /* ---------- Which day is next ---------- */
 
-/** Lift days finished in the week of `date`, and the first one not done yet (null when all three are). */
-export function nextDay(sessions, date) {
+/**
+ * Lift days finished in the week of `date`, and the first one not done yet (null when the week's are).
+ * Uses the split in `settings` (2, 3 or 4 days). Lifts from another split this week still count toward
+ * the total, so switching mid-week doesn't hand you extra days.
+ */
+export function nextDay(sessions, date, settings) {
   const ws = weekStart(date);
-  const doneThisWeek = new Set(done(sessions).filter((s) => weekStart(s.date) === ws).map((s) => s.day));
-  const next = DAY_IDS.find((d) => !doneThisWeek.has(d)) || null;
+  const ids = dayIds(settings);
+  const week = done(sessions).filter((s) => weekStart(s.date) === ws);
+  const doneThisWeek = new Set(week.map((s) => s.day));
+  const next = week.length >= ids.length ? null : ids.find((d) => !doneThisWeek.has(d)) || null;
   const liftedYesterday = done(sessions).some((s) => s.date === addDays(date, -1));
   const liftedToday = done(sessions).some((s) => s.date === date);
-  return { next, doneThisWeek, liftedYesterday, liftedToday };
+  return { next, doneThisWeek, count: week.length, total: ids.length, liftedYesterday, liftedToday };
 }
 
 /* ---------- Weekly totals ---------- */

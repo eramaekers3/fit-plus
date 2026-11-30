@@ -3,6 +3,7 @@
 import { supabase } from '../supabase.js';
 import { put, allRecords, SETTINGS_ID } from '../store.js';
 import { todayISO } from './dates.js';
+import { dayLabel } from './program.js';
 
 const SETUP = 'History isn’t turned on yet. Run supabase/fit-plus.sql in the Supabase SQL Editor.';
 
@@ -29,7 +30,7 @@ const KIND_NAMES = { session: 'Workout', weigh: 'Weigh-in', food: 'Protein', car
 export const kindName = (k) => KIND_NAMES[k] || k.replace(/[_-]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 export function labelOf(d = {}) {
   if (d.name) return d.name;
-  if (d.day && d.date) return `Day ${d.day.slice(1)} workout · ${d.date}`;
+  if (d.day && d.date) return `${dayLabel(d.day)} workout · ${d.date}`;
   if (d.lb != null) return `${d.lb} lb · ${d.date}`;
   if (d.g != null) return `${d.label || 'Protein'} · ${d.g} g · ${d.date}`;
   if (d.min != null) return `${d.type} · ${d.min} min · ${d.date}`;

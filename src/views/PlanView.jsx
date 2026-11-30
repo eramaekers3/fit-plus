@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSettings, saveSettings } from '../store.js';
 import { useSessions } from '../lib/data.js';
 import { prescribe, weekInfo, historyOf, e1rm } from '../lib/engine.js';
-import { DAYS, DAY_IDS, PHASES, WARMUP, BACK_RULES, ALTERNATIVES, EXERCISES, dayLabel, exName, muscleName } from '../lib/program.js';
+import { DAYS, dayIds, splitOf, SPLITS, PHASES, WARMUP, BACK_RULES, ALTERNATIVES, EXERCISES, dayLabel, exName, muscleName } from '../lib/program.js';
 import { todayISO, fmt, addDays, weekStart } from '../lib/dates.js';
 import { openExercise } from '../lib/open.js';
 import { rx } from './TrainView.jsx';
@@ -10,6 +10,7 @@ import { StartCard } from './TodayView.jsx';
 import { Icon, Sheet } from '../components/ui.jsx';
 import CardStack from '../components/CardStack.jsx';
 import { toast } from '../lib/toast.js';
+import { haptic } from '../lib/haptics.js';
 
 export default function PlanView() {
   const s = useSettings();
@@ -20,20 +21,45 @@ export default function PlanView() {
       <header className="page-head">
         <div className="eyebrow">The plan</div>
         <h1>8-week Galpin</h1>
-        <p>Three full-body lifts a week: jumps first while you’re fresh, then one heavy lift, then hypertrophy work. Zone 2 and basketball between.</p>
+        <p>{SPLIT_INTRO[splitOf(s)]}</p>
       </header>
+      <SplitPick />
       {!s.programStart && <StartCard />}
       <CardStack
         page="plan"
         cards={[
           { id: 'weeks', title: 'The 8 weeks', node: <Weeks wk={wk} /> },
-          ...DAY_IDS.map((d) => ({ id: d, title: dayLabel(d), node: <DayCard day={d} /> })),
+          ...dayIds(s).map((d) => ({ id: d, title: dayLabel(d), node: <DayCard day={d} /> })),
           { id: 'warm', title: 'Warm-up', node: <Warm /> },
           { id: 'rules', title: 'How it adjusts', node: <Rules /> },
           { id: 'back', title: 'Back rules', node: <BackRules /> },
         ]}
       />
     </>
+  );
+}
+
+const SPLIT_INTRO = {
+  2: 'Two full-body lifts a week: jumps first while you’re fresh, then the heavy lifts, then hypertrophy work. Zone 2 and basketball between.',
+  3: 'Three full-body lifts a week: jumps first while you’re fresh, then one heavy lift, then hypertrophy work. Zone 2 and basketball between.',
+  4: 'Four lifts a week, lower / upper / lower / upper: jumps on lower days, one heavy lift a day, then hypertrophy work. Zone 2 and basketball between.',
+};
+
+/** 2, 3 or 4 lift days a week. Weights carry over: every split uses the same exercises. */
+export function SplitPick({ hint = true }) {
+  const s = useSettings();
+  const cur = splitOf(s);
+  return (
+    <div className="split-pick">
+      <div className="seg split-seg" role="group" aria-label="Lift days per week">
+        {[2, 3, 4].map((n) => (
+          <button key={n} aria-pressed={cur === n} onClick={() => { if (n !== cur) { saveSettings({ split: n }); haptic('tick'); toast(`${SPLITS[n].name} a week`); } }}>
+            {SPLITS[n].name}
+          </button>
+        ))}
+      </div>
+      {hint && <p className="muted small">{SPLITS[cur].blurb} Weights carry over when you switch.</p>}
+    </div>
   );
 }
 

@@ -1,7 +1,8 @@
 // The week plan on Today: where your lifts and cardio fit this week, around what's on your calendar.
 //
 // Rules, from the program:
-//   - 3 lifts a week, on days you can lift (Mon, Wed, Thu, Fri by default), never two days in a row,
+//   - 2, 3 or 4 lifts a week (the split in settings), on days you can lift (Mon, Wed, Thu, Fri by
+//     default). Two leg days never go back to back; an upper day (4-day split) can sit next to a lift.
 //     Mon/Wed/Fri preferred. Each needs ~75 min free (warm-up + ~60 min).
 //   - Basketball on your basketball days counts as the hard session. With no game left this week and
 //     no hard session logged, a 4 × 4 interval session goes on a free non-lift day.
@@ -10,7 +11,7 @@
 //   - A lifestyle+ block titled gym / lift / workout is taken as your lift time for that day.
 //   - Times avoid calendar events and lifestyle+ blocks, with 15 min either side to get there,
 //     and prefer 10 AM – 8:30 PM.
-import { DAY_IDS } from './program.js';
+import { dayIds, dayLabel, legDay } from './program.js';
 import { addDays, weekStart, parse } from './dates.js';
 import { done } from './engine.js';
 
@@ -47,7 +48,7 @@ export function findSlot(windows, dur) {
   return fits(600, 1230) || fits(0, 1440);
 }
 
-/** Every way to pick `k` of `items` (k is at most 3 and items at most 7, so this stays tiny). */
+/** Every way to pick `k` of `items` (k is at most 4 and items at most 7, so this stays tiny). */
 function combos(items, k) {
   if (k === 0) return [[]];
   const out = [];
@@ -59,7 +60,7 @@ function combos(items, k) {
  * Plans the week containing `today`.
  *   busy:      useBusyDays() result ({ days, dayStart, dayEnd, … })
  *   sessions, cardio: records
- *   settings:  { liftDays: [1..7 with 1 = Mon], bballDays, zone2Goal }
+ *   settings:  { split: 2 | 3 | 4, liftDays: [1..7 with 1 = Mon], bballDays, zone2Goal }
  *   now:       minutes since midnight
  * Returns { days: [{ date, past, today, done: [...], plan: [...], free }], notes: [] }.
  * A plan item: { type: 'lift' | 'zone2' | 'walk' | 'bball' | 'intervals' | 'rest', label, start?, end?, day? }
@@ -78,11 +79,12 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
   const lifts = done(sessions).filter((s) => s.date >= ws && s.date <= dates[6]);
   const doneIds = new Set(lifts.map((s) => s.day));
   const liftDates = new Set(lifts.map((s) => s.date));
+  const liftOn = new Map(lifts.map((s) => [s.date, s.day]));
+  const prevWeekDay = (done(sessions).find((s) => s.date === addDays(ws, -1)) || {}).day;
   const openToday = sessions.some((s) => s.status !== 'done' && s.date === today);
   const weekCardio = cardio.filter((c) => c.date >= ws && c.date <= dates[6]);
   const z2Done = weekCardio.filter((c) => c.type === 'zone2' || c.type === 'walk').reduce((t, c) => t + (Number(c.min) || 0), 0);
   const hardDone = weekCardio.some((c) => c.type === 'bball' || c.type === 'intervals');
-  const prevWeekLift = done(sessions).some((s) => s.date === addDays(ws, -1));
 
   // Free time per day (today only from now on).
   const win = {};
@@ -106,18 +108,25 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
   };
 
   /* ---- Lifts ---- */
-  const remaining = DAY_IDS.filter((id) => !doneIds.has(id));
+  const ids = dayIds(settings);
+  const remaining = ids.filter((id) => !doneIds.has(id)).slice(0, Math.max(0, ids.length - lifts.length));
   const candidates = dates.filter((d) => {
     if (d < today || liftDates.has(d)) return false;
     if (d === today && openToday) return true;
     if (!liftDays.includes(dow(d)) && !gymBlock(d)) return false;
     return !!(gymBlock(d) || findSlot(win[d], LIFT_MIN));
   });
-  const adjacentToDone = (d) => liftDates.has(addDays(d, -1)) || liftDates.has(addDays(d, 1)) || (d === ws && prevWeekLift);
+  // Two days clash when they're back to back and both train legs.
+  const clash = (a, b) => legDay(a) && legDay(b);
+  const doneNear = (d, id) => {
+    const near = [liftOn.get(addDays(d, -1)), liftOn.get(addDays(d, 1)), d === ws ? prevWeekDay : null].filter(Boolean);
+    return near.some((x) => clash(x, id));
+  };
   let best = [];
   for (let k = Math.min(remaining.length, candidates.length); k > 0 && !best.length; k--) {
+    // The first k remaining days, in order, go on the chosen dates in order.
     const ok = combos(candidates, k).filter((set) =>
-      set.every((d, i) => !adjacentToDone(d) && (i === 0 || set[i - 1] !== addDays(d, -1)))
+      set.every((d, i) => !doneNear(d, remaining[i]) && (i === 0 || set[i - 1] !== addDays(d, -1) || !clash(remaining[i - 1], remaining[i])))
     );
     // Prefer the Mon/Wed/Fri rhythm, then earlier days.
     ok.sort((a, b) => b.filter((d) => [1, 3, 5].includes(dow(d))).length - a.filter((d) => [1, 3, 5].includes(dow(d))).length);
@@ -128,14 +137,14 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
     notes.push(
       best.length + lifts.length === 0
         ? 'No ~75-minute gap on a lift day this week. A minimum session (jumps + main lift, ~35 min) still counts.'
-        : `Room for ${lifts.length + best.length} of 3 lifts this week without back-to-back days. ${short === 1 ? 'Skip one, or do a minimum session' : 'Do minimum sessions'} where a shorter gap fits.`
+        : `Room for ${lifts.length + best.length} of ${ids.length} lifts this week without back-to-back leg days. ${short === 1 ? 'Skip one, or do a minimum session' : 'Do minimum sessions'} where a shorter gap fits.`
     );
   }
   const plan = Object.fromEntries(dates.map((d) => [d, []]));
   best.forEach((d, i) => {
     const g = gymBlock(d);
     const slot = g ? { start: g.start, end: g.end } : d === today && openToday ? null : findSlot(win[d], LIFT_MIN);
-    plan[d].push({ type: 'lift', day: remaining[i], label: `Day ${remaining[i].slice(1)}`, ...(slot || {}), fromBlock: !!g });
+    plan[d].push({ type: 'lift', day: remaining[i], label: dayLabel(remaining[i]), ...(slot || {}), fromBlock: !!g });
     if (slot) reserve(d, slot);
   });
   const liftPlanned = new Set(best);
@@ -183,7 +192,7 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
     hardDone,
     days: dates.map((d) => {
       const doneItems = [
-        ...lifts.filter((s) => s.date === d).map((s) => ({ type: 'lift', label: `Day ${s.day.slice(1)}`, id: s.id })),
+        ...lifts.filter((s) => s.date === d).map((s) => ({ type: 'lift', label: dayLabel(s.day), id: s.id })),
         ...weekCardio.filter((c) => c.date === d).map((c) => ({ type: c.type, label: c.type === 'bball' ? 'Basketball' : c.type === 'walk' ? 'Walk' : c.type === 'intervals' ? 'Intervals' : 'Zone 2', min: c.min })),
       ];
       const p = plan[d];

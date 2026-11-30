@@ -10,6 +10,7 @@ import { weekStart, minToLabel } from '../lib/dates.js';
 import { enablePush, disablePush, sendTestPush, usePushState } from '../lib/push.js';
 import { DEFAULT_NOTIFY } from '../../api/_push-core.js';
 import { settingsVersions, recentChanges, restoreVersion, settingsSummary, kindName, labelOf, exportBackup } from '../lib/history.js';
+import { SplitPick } from '../views/PlanView.jsx';
 
 export default function SettingsSheet({ onClose }) {
   const s = useSettings();
@@ -300,7 +301,12 @@ function ProgramSection() {
           <input className="input" type="date" value={s.programStart || ''} onChange={(e) => saveSettings({ programStart: e.target.value ? weekStart(e.target.value) : '' })} />
           <span className="f-hint">Always a Monday. The 8 weeks repeat after week 8.</span>
         </label>
-        <DaysPick label="Days you can lift" k="liftDays" hint="The week plan on Today puts lifts on these days, never two in a row." />
+        <div className="f full">
+          Lift days a week
+          <SplitPick hint={false} />
+          <span className="f-hint">2, 3 or 4. Each has its own workouts; weights carry over.</span>
+        </div>
+        <DaysPick label="Days you can lift" k="liftDays" hint="The week plan on Today puts lifts on these days, never two leg days in a row." />
         <DaysPick label="Basketball days" k="bballDays" hint="Counts as your hard session." />
         {field('bodyweight', 'Body weight (lb)', 'Used until you log a weigh-in')}
         {field('proteinPerLb', 'Protein g per lb', '0.7–1; 0.8 is plenty')}

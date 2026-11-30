@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { put, patch, remove, useSettings, saveSettings } from '../store.js';
 import { useSessions, useCardio, useOpenSession } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, prsIn, swapItem } from '../lib/engine.js';
-import { EXERCISES, DAYS, DAY_IDS, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions } from '../lib/program.js';
+import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions } from '../lib/program.js';
 import { todayISO, addDays, fmt } from '../lib/dates.js';
 import { newId } from '../lib/ids.js';
 import { startRest, stopRest } from '../lib/rest.js';
@@ -51,9 +51,10 @@ function Picker() {
   const cardio = useCardio();
   const today = todayISO();
   const wk = weekInfo(today, s.programStart);
-  const nd = useMemo(() => nextDay(sessions, today), [sessions, today]);
+  const nd = useMemo(() => nextDay(sessions, today, s), [sessions, today, s]);
   const [pick, setPick] = useState(null);
-  const day = pick || nd.next || 'd1';
+  const ids = dayIds(s);
+  const day = (pick && ids.includes(pick) ? pick : null) || nd.next || ids[0];
   const home = s.where === 'home';
   const preview = useMemo(() => prescribe({ day, date: today, sessions, settings: s, home }), [day, today, sessions, s, home]);
 
@@ -62,7 +63,7 @@ function Picker() {
       <header className="page-head">
         <div className="eyebrow">{wk.week == null ? 'Train' : wk.week === 0 ? 'Week 0 · Baseline' : `Week ${wk.week} · ${wk.phase.name}`}</div>
         <h1>{nd.next ? `${dayLabel(day)}` : pick ? dayLabel(day) : 'Lifts done'}</h1>
-        <p>{nd.next || pick ? DAYS[day].name : 'All three lift days are done this week. Zone 2 or basketball today.'}</p>
+        <p>{nd.next || pick ? DAYS[day].name : `All ${nd.total} lift days are done this week. Zone 2 or basketball today.`}</p>
       </header>
 
       {!s.programStart && <StartCard />}
@@ -72,8 +73,8 @@ function Picker() {
         <p className="banner">You lifted yesterday. Keep a day between lifts if you can — today is a good zone 2 day.</p>
       )}
 
-      <div className="seg day-seg" role="group" aria-label="Lift day">
-        {DAY_IDS.map((d) => (
+      <div className={`seg day-seg n${ids.length}`} role="group" aria-label="Lift day">
+        {ids.map((d) => (
           <button key={d} aria-pressed={day === d} onClick={() => setPick(d)}>
             {dayLabel(d)}{nd.doneThisWeek.has(d) ? ' ✓' : ''}
           </button>

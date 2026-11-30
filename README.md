@@ -19,6 +19,10 @@ reps and rest from what you logged last time, then adjusts for how you feel toda
   cable machine, bench, plyo box, stability ball): dumbbell bench, goblet squats, dumbbell RDLs, ball
   hamstring curls, and forward/sideways jumps instead of box or max-height jumps (low ceiling). Home machine
   lifts track their own weights. The list is `HOME` in `src/lib/program.js`.
+- **2 / 3 / 4 lift days** — a switch at the top of Plan (also in Settings). 3 is the original program;
+  2 folds it into two longer full-body days (Day A, Day B); 4 is lower / upper / lower / upper. All three use
+  the same exercises, so weights carry over. The week plan never puts two leg days back to back, but an
+  upper day can sit next to another lift. The days are `DAYS` and `SPLITS` in `src/lib/program.js`.
 - **Plan** — the 8 weeks, each day's exercises with next time's weights, swaps (lat pulldown for pull-ups,
   safety bar for front squat…), setting a weight by hand, the warm-up and the rules.
 - **+ button** — log protein, a weigh-in or cardio.

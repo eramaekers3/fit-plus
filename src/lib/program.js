@@ -170,12 +170,17 @@ export const HOME = {
   pushdown: 'homepushdown',
 };
 
-/* ---------- The three lift days ----------
+/* ---------- The lift days ----------
+   Three ways to split the week (SPLITS below): 2, 3 (the original program) or 4 lift days. Every split
+   uses the same exercises, so weights carry over when you switch.
+   label: what the day is called; legs: false for upper-body days (they can sit next to another lift day)
    sets:  normal working sets; main lifts take their sets and reps from the week (see PHASES)
+   maxSets: a main lift capped below the week's sets (a second main lift on the same day)
    lo/hi: rep range; rest in seconds; ss: superset letter shared by a pair
 */
 export const DAYS = {
   d1: {
+    label: 'Day 1',
     name: 'Lower power & strength + pull',
     short: 'Lower + pull',
     slots: [
@@ -189,6 +194,7 @@ export const DAYS = {
     ],
   },
   d2: {
+    label: 'Day 2',
     name: 'Upper strength + lower hypertrophy',
     short: 'Upper + legs',
     slots: [
@@ -204,6 +210,7 @@ export const DAYS = {
     ],
   },
   d3: {
+    label: 'Day 3',
     name: 'Full-body power + hypertrophy',
     short: 'Full body',
     slots: [
@@ -217,9 +224,119 @@ export const DAYS = {
       { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'B' },
     ],
   },
+
+  /* ---- 2-day week: Day 1 and Day 3 folded together, then Day 2 and Day 3. ----
+     Cut: leg press, hamstring curl, calf raise, incline press, single-leg RDL (covered by the rest
+     and by basketball). Fewer leg exercises per week is easier on the low back. */
+  ta: {
+    label: 'Day A',
+    name: 'Hinge + pull + shoulders',
+    short: 'Hinge + pull',
+    slots: [
+      { ex: 'boxjump', sets: 4, lo: 3, hi: 3, rest: 90 },
+      { ex: 'slapproach', sets: 3, lo: 3, hi: 3, rest: 60 },
+      { ex: 'trapbar', main: true, rest: 210 },
+      { ex: 'bss', sets: 3, lo: 6, hi: 8, rest: 120 },
+      { ex: 'pullup', sets: 3, lo: 6, hi: 10, rest: 90, ss: 'A' },
+      { ex: 'csrow', sets: 3, lo: 8, hi: 12, rest: 90, ss: 'A' },
+      { ex: 'dbpress', sets: 3, lo: 6, hi: 10, rest: 90, ss: 'B' },
+      { ex: 'pallof', sets: 3, lo: 10, hi: 10, rest: 60, ss: 'B' },
+    ],
+  },
+  tb: {
+    label: 'Day B',
+    name: 'Squat + bench + arms',
+    short: 'Squat + bench',
+    slots: [
+      { ex: 'cmj', sets: 3, lo: 3, hi: 3, rest: 90 },
+      { ex: 'broadjump', sets: 3, lo: 3, hi: 3, rest: 90 },
+      { ex: 'frontsquat', main: true, rest: 180 },
+      { ex: 'bench', main: true, maxSets: 3, rest: 180 },
+      { ex: 'hipthrust', sets: 3, lo: 8, hi: 12, rest: 90, ss: 'A' },
+      { ex: 'dbrow', sets: 3, lo: 10, hi: 12, rest: 90, ss: 'A' },
+      { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
+      { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
+      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C' },
+      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'C' },
+    ],
+  },
+
+  /* ---- 4-day week: lower / upper / lower / upper. ----
+     Jumps only on lower days. An upper day can sit right next to a lower day, but two lower days
+     never go back to back (low back). Fits Mon / Wed / Thu / Fri: Lower 1, Upper 1, Lower 2, Upper 2. */
+  l1: {
+    label: 'Lower 1',
+    name: 'Lower power + hinge',
+    short: 'Lower · hinge',
+    slots: [
+      { ex: 'boxjump', sets: 4, lo: 3, hi: 3, rest: 90 },
+      { ex: 'slapproach', sets: 3, lo: 3, hi: 3, rest: 60 },
+      { ex: 'trapbar', main: true, rest: 210 },
+      { ex: 'bss', sets: 3, lo: 6, hi: 8, rest: 120 },
+      { ex: 'hamcurl', sets: 3, lo: 8, hi: 12, rest: 60, ss: 'A' },
+      { ex: 'pallof', sets: 3, lo: 10, hi: 10, rest: 60, ss: 'A' },
+      { ex: 'calf', sets: 3, lo: 12, hi: 15, rest: 60 },
+    ],
+  },
+  u1: {
+    label: 'Upper 1',
+    name: 'Upper strength',
+    short: 'Upper · strength',
+    legs: false,
+    slots: [
+      { ex: 'bench', main: true, rest: 210 },
+      { ex: 'pullup', sets: 3, lo: 6, hi: 10, rest: 90, ss: 'A' },
+      { ex: 'csrow', sets: 3, lo: 8, hi: 12, rest: 90, ss: 'A' },
+      { ex: 'dbpress', sets: 3, lo: 6, hi: 10, rest: 120 },
+      { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
+      { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
+    ],
+  },
+  l2: {
+    label: 'Lower 2',
+    name: 'Lower power + squat',
+    short: 'Lower · squat',
+    slots: [
+      { ex: 'cmj', sets: 4, lo: 3, hi: 3, rest: 90 },
+      { ex: 'bound', sets: 3, lo: 4, hi: 4, rest: 60 },
+      { ex: 'frontsquat', main: true, rest: 180 },
+      { ex: 'hipthrust', sets: 3, lo: 8, hi: 12, rest: 90 },
+      { ex: 'slrdl', sets: 3, lo: 8, hi: 8, rest: 90, ss: 'A' },
+      { ex: 'slcalf', sets: 3, lo: 10, hi: 12, rest: 60, ss: 'A' },
+      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60 },
+    ],
+  },
+  u2: {
+    label: 'Upper 2',
+    name: 'Upper hypertrophy',
+    short: 'Upper · size',
+    legs: false,
+    slots: [
+      { ex: 'inclinedb', sets: 4, lo: 8, hi: 12, rest: 120 },
+      { ex: 'dbrow', sets: 3, lo: 10, hi: 12, rest: 90, ss: 'A' },
+      { ex: 'pushup', sets: 3, lo: 10, hi: 15, rest: 90, ss: 'A' },
+      { ex: 'rearfly', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
+      { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
+      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C' },
+      { ex: 'ohtri', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C' },
+    ],
+  },
 };
+
+/** How many lift days a week, and which days. Picked in Plan or Settings ('split'); 3 is the original. */
+export const SPLITS = {
+  2: { ids: ['ta', 'tb'], name: '2 days', blurb: 'Two longer full-body days. Every main lift once a week.' },
+  3: { ids: ['d1', 'd2', 'd3'], name: '3 days', blurb: 'The original: three full-body days.' },
+  4: { ids: ['l1', 'u1', 'l2', 'u2'], name: '4 days', blurb: 'Lower / upper / lower / upper. Shorter sessions; upper days can follow a lower day.' },
+};
+export const splitOf = (settings = {}) => (SPLITS[settings.split] ? Number(settings.split) : 3);
+/** The lift days in the week for your settings. */
+export const dayIds = (settings) => SPLITS[splitOf(settings)].ids;
+/** Every lift day across all splits (for history, which can hold days from any split). */
 export const DAY_IDS = ['d1', 'd2', 'd3'];
-export const dayLabel = (id) => `Day ${id.slice(1)}`;
+export const dayLabel = (id) => (DAYS[id] ? DAYS[id].label : `Day ${String(id).slice(1)}`);
+/** Whether a day trains legs (so it shouldn't sit right next to another leg day). */
+export const legDay = (id) => !DAYS[id] || DAYS[id].legs !== false;
 
 /* ---------- The 8 weeks ----------
    Week 0 is the baseline week before week 1 (vertical test). After week 8 the block repeats.

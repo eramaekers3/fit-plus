@@ -1102,6 +1102,9 @@ p.banner { margin: 0; }
 
 /* Train: picking a day */
 .day-seg { align-self: flex-start; }
+.day-seg.n4 button { padding: 7px 11px; font-size: 13px; }
+.split-pick { margin: 0 0 14px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.f .split-pick { margin: 6px 0 0; }
 .where-seg { align-self: flex-start; }
 .ss-tag { flex: none; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: var(--raised); color: var(--muted); font-size: 11px; font-weight: 800; }
 .ss-tag.blank { background: none; }

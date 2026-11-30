@@ -94,7 +94,7 @@ function WorkoutCard() {
   const cardio = useCardio();
   const open = useOpenSession();
   const today = todayISO();
-  const nd = useMemo(() => nextDay(sessions, today), [sessions, today]);
+  const nd = useMemo(() => nextDay(sessions, today, s), [sessions, today, s]);
   const todays = sessions.find((x) => x.date === today && x.status === 'done');
   const preview = useMemo(() => (nd.next ? prescribe({ day: nd.next, date: today, sessions, settings: s, home: s.where === 'home' }) : null), [nd.next, today, sessions, s]);
 
@@ -123,8 +123,8 @@ function WorkoutCard() {
   if (!nd.next) {
     return (
       <section className="card workout-card">
-        <div className="card-head"><h2>Workout</h2><span className="meta pos">3/3 this week</span></div>
-        <p className="big-line">All three lifts done.</p>
+        <div className="card-head"><h2>Workout</h2><span className="meta pos">{nd.count}/{nd.total} this week</span></div>
+        <p className="big-line">All {nd.total} lifts done.</p>
         <p className="muted small">Zone 2, basketball, or a long easy walk today.</p>
         <button className="mini" onClick={() => quickLog('cardio')}><Icon name="heart" size={14} /> Log cardio</button>
       </section>
@@ -135,7 +135,7 @@ function WorkoutCard() {
     <section className="card workout-card">
       <div className="card-head">
         <h2>Up next</h2>
-        <span className="meta">{nd.doneThisWeek.size}/3 this week</span>
+        <span className="meta">{nd.count}/{nd.total} this week</span>
       </div>
       <p className="big-line">{dayLabel(nd.next)} · {DAYS[nd.next].short}</p>
       {main && <p className="main-lift"><Icon name="train" size={16} /> {main.name}: <b>{rx(main)}</b></p>}
