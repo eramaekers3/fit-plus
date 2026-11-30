@@ -306,6 +306,12 @@ function ProgramSection() {
           <SplitPick hint={false} />
           <span className="f-hint">2, 3 or 4. Each has its own workouts; weights carry over.</span>
         </div>
+        <div className="toggles f full">
+          <label className="toggle">
+            <input type="checkbox" {...sw} checked={s.habitTimes !== false} onChange={(e) => saveSettings({ habitTimes: e.target.checked })} />
+            <span>Plan lifts at your usual time (after 2 of 3 weeks at about the same time on that weekday)</span>
+          </label>
+        </div>
         <DaysPick label="Days you can lift" k="liftDays" hint="The week plan on Today puts lifts on these days, never two leg days in a row." />
         <DaysPick label="Basketball days" k="bballDays" hint="Counts as your hard session." />
         {field('bodyweight', 'Body weight (lb)', 'Used until you log a weigh-in')}

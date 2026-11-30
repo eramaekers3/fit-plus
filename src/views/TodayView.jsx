@@ -193,7 +193,7 @@ function savePlanForReminders(p, today, now, s) {
   const days = {};
   for (const d of p.days) {
     if (d.past) continue;
-    let items = d.plan.filter((x) => x.type !== 'rest').map(({ type, label, start, end, day }) => ({ type, label, start: start ?? null, end: end ?? null, day: day || null }));
+    let items = d.plan.filter((x) => x.type !== 'rest').map(({ type, label, start, end, day, habit }) => ({ type, label, start: start ?? null, end: end ?? null, day: day || null, ...(habit ? { habit: true } : {}) }));
     if (d.date === today && prev && prev.days && prev.days[today]) {
       const kept = prev.days[today].find((x) => x.type === 'lift');
       items = items.map((x) => (x.type === 'lift' && kept && kept.day === x.day && kept.start != null && kept.start > now ? { ...x, start: kept.start, end: kept.end } : x));
@@ -249,7 +249,7 @@ function WeekPlan() {
                   onClick={() => (x.type === 'lift' ? goTab('train') : quickLog('cardio'))}
                 >
                   <Icon name={ICON[x.type]} size={12} /> {x.label}
-                  {x.start != null && <span className="pd-time">{hm(x.start)}</span>}
+                  {x.start != null && <span className="pd-time">{hm(x.start)}{x.habit ? ' · usual' : ''}</span>}
                 </button>
               ))}
               {!d.done.length && !d.plan.length && d.past && <span className="pd-none">—</span>}
@@ -259,8 +259,24 @@ function WeekPlan() {
         ))}
       </ol>
       {p.notes.map((n) => <p key={n} className="plan-note">{n}</p>)}
+      <HabitLine habits={p.habits} off={s.habitTimes === false} />
       <p className="muted small plan-src">{source}</p>
     </>
+  );
+}
+
+const DOW_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** What lift times it has learned (2 of the last 3 weeks at about the same time on that weekday). */
+function HabitLine({ habits = {}, off }) {
+  if (off) return null;
+  const list = Object.entries(habits).sort((a, b) => a[0] - b[0]);
+  return (
+    <p className="muted small plan-src">
+      {list.length
+        ? `Your usual lift times: ${list.map(([d, h]) => `${DOW_SHORT[d - 1]} ${hm(h.start)}`).join(', ')}. Lifts and reminders use them when they're free.`
+        : 'Lift at about the same time on a weekday in 2 of 3 weeks and it becomes your planned time, with reminders.'}
+    </p>
   );
 }
 

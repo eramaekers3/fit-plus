@@ -9,6 +9,9 @@
 //   - Zone 2 fills the non-lift days until you reach your weekly minutes (150): 30–45 min each,
 //     Sunday as a long easy walk.
 //   - A lifestyle+ block titled gym / lift / workout is taken as your lift time for that day.
+//   - Your usual time: once you've started a lift on the same weekday at about the same time (within
+//     45 min) in 2 of the last 3 weeks, lifts that weekday are planned then (if it's free), and those
+//     days are picked first. See liftHabits.
 //   - Times avoid calendar events and lifestyle+ blocks, with 15 min either side to get there,
 //     and prefer 10 AM – 8:30 PM.
 import { dayIds, dayLabel, legDay } from './program.js';
@@ -48,6 +51,51 @@ export function findSlot(windows, dur) {
   return fits(600, 1230) || fits(0, 1440);
 }
 
+const HABIT_WEEKS = 3; // look back this many weeks
+const HABIT_HITS = 2; // need a lift at about the same time in this many of them
+const HABIT_SPREAD = 45; // minutes: "about the same time"
+
+/** Minutes since midnight (local) a session started: when the workout began, else when it was opened. */
+export function startMin(s) {
+  const t = s.startedAt || s.createdAt;
+  if (!t) return null;
+  const d = new Date(t);
+  return Number.isNaN(d.getTime()) ? null : d.getHours() * 60 + d.getMinutes();
+}
+
+/**
+ * Your usual lift time for each weekday, learned from when you actually started.
+ * For each weekday it looks at the last 3 weeks before `today` (not counting today). If 2 or more of
+ * those weeks have a lift started within 45 minutes of each other, that's a habit: the time is their
+ * average, rounded to the quarter hour.
+ * Returns { [dow 1..7]: { start, hits, weeks } }; weekdays without a habit are left out.
+ */
+export function liftHabits(sessions, today) {
+  const out = {};
+  const dowOf = (d) => ((parse(d).getDay() + 6) % 7) + 1;
+  const finished = done(sessions);
+  for (let back = 1; back <= 7; back++) {
+    const first = addDays(today, -back); // the latest past date with this weekday
+    const times = [];
+    for (let w = 0; w < HABIT_WEEKS; w++) {
+      const d = addDays(first, -7 * w);
+      const s = finished.filter((x) => x.date === d).map(startMin).filter((m) => m != null).sort((a, b) => a - b)[0];
+      if (s != null) times.push(s);
+    }
+    // The biggest group of times that all sit within HABIT_SPREAD of each other.
+    let best = [];
+    for (const t of times) {
+      const group = times.filter((x) => x >= t && x - t <= HABIT_SPREAD);
+      if (group.length > best.length) best = group;
+    }
+    if (best.length >= HABIT_HITS) {
+      const avg = best.reduce((a, b) => a + b, 0) / best.length;
+      out[dowOf(first)] = { start: Math.round(avg / 15) * 15, hits: best.length, weeks: HABIT_WEEKS };
+    }
+  }
+  return out;
+}
+
 /** Every way to pick `k` of `items` (k is at most 4 and items at most 7, so this stays tiny). */
 function combos(items, k) {
   if (k === 0) return [[]];
@@ -75,6 +123,14 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
   const from = Math.max(6, Number(busy.dayStart) || 7) * 60;
   const to = Math.min(22, Number(busy.dayEnd) || 22) * 60;
   const notes = [];
+  const habits = settings.habitTimes === false ? {} : liftHabits(sessions, today);
+  /** The usual-time slot on a date, if there's a habit for that weekday and it's free. */
+  const habitSlot = (d) => {
+    const h = habits[dow(d)];
+    if (!h) return null;
+    const slot = { start: h.start, end: h.start + LIFT_MIN };
+    return win[d].some((w) => w.start <= slot.start && w.end >= slot.end) ? slot : null;
+  };
 
   const lifts = done(sessions).filter((s) => s.date >= ws && s.date <= dates[6]);
   const doneIds = new Set(lifts.map((s) => s.day));
@@ -128,8 +184,9 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
     const ok = combos(candidates, k).filter((set) =>
       set.every((d, i) => !doneNear(d, remaining[i]) && (i === 0 || set[i - 1] !== addDays(d, -1) || !clash(remaining[i - 1], remaining[i])))
     );
-    // Prefer the Mon/Wed/Fri rhythm, then earlier days.
-    ok.sort((a, b) => b.filter((d) => [1, 3, 5].includes(dow(d))).length - a.filter((d) => [1, 3, 5].includes(dow(d))).length);
+    // Prefer days you usually lift (at a time that's free), then the Mon/Wed/Fri rhythm, then earlier days.
+    const score = (set) => set.filter((d) => habitSlot(d)).length * 2 + set.filter((d) => [1, 3, 5].includes(dow(d))).length;
+    ok.sort((a, b) => score(b) - score(a));
     if (ok.length) best = ok[0];
   }
   if (best.length < remaining.length) {
@@ -143,8 +200,9 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
   const plan = Object.fromEntries(dates.map((d) => [d, []]));
   best.forEach((d, i) => {
     const g = gymBlock(d);
-    const slot = g ? { start: g.start, end: g.end } : d === today && openToday ? null : findSlot(win[d], LIFT_MIN);
-    plan[d].push({ type: 'lift', day: remaining[i], label: dayLabel(remaining[i]), ...(slot || {}), fromBlock: !!g });
+    const usual = !g && !(d === today && openToday) ? habitSlot(d) : null;
+    const slot = g ? { start: g.start, end: g.end } : d === today && openToday ? null : usual || findSlot(win[d], LIFT_MIN);
+    plan[d].push({ type: 'lift', day: remaining[i], label: dayLabel(remaining[i]), ...(slot || {}), fromBlock: !!g, habit: !!usual });
     if (slot) reserve(d, slot);
   });
   const liftPlanned = new Set(best);
@@ -185,8 +243,12 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
   if (need > 0) notes.push(`${need} min of zone 2 doesn’t fit on rest days. Add 15–20 min of incline walking after a lift.`);
 
   /* ---- Days ---- */
+  const busyHabit = best.filter((d) => habits[dow(d)] && !plan[d].some((p) => p.type === 'lift' && (p.habit || p.fromBlock)) && !(d === today && openToday));
+  if (busyHabit.length) notes.push(`Your usual lift time is taken on ${busyHabit.map((d) => parse(d).toLocaleDateString([], { weekday: 'short' })).join(', ')}, so it's planned at another time.`);
+
   return {
     notes,
+    habits,
     z2Done,
     z2Goal: goal,
     hardDone,

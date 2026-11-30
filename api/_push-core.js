@@ -84,7 +84,7 @@ export function dueNotifications({ now, tz, notify, lifts = [], liftedToday = fa
       out.push({
         key: `lift:${date}`,
         title: `Lift day: ${l.label}`,
-        body: [when ? `Planned ${when}` : 'No time picked yet', l.main ? `main lift: ${l.main}` : ''].filter(Boolean).join(' · ') + '.',
+        body: [when ? `${l.habit ? 'Your usual time' : 'Planned'} ${when}` : 'No time picked yet', l.main ? `main lift: ${l.main}` : ''].filter(Boolean).join(' · ') + '.',
         url: '/#train',
       });
     }
