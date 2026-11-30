@@ -102,6 +102,12 @@ export const EXERCISES = {
   ohtri: { name: 'Overhead dumbbell triceps extension', kind: 'acc', inc: 5, muscles: ['triceps'], cue: 'One dumbbell in both hands, elbows in, deep stretch behind the head.' },
   deadbug: { name: 'Dead bug', kind: 'acc', inc: 5, bw: true, perSide: true, muscles: ['core'], cue: 'Low back pressed into the floor the whole time, slow reach.' },
   stepup: { name: 'Box step-up', kind: 'acc', inc: 5, perSide: true, muscles: ['quads', 'glutes'], cue: 'Dumbbells, whole foot on the plyo box, drive through that heel; don’t push off the back foot. Mind your head under a low ceiling.' },
+  // Abs: one or two short pieces a week, paired with something you're already resting from.
+  legraise: { name: 'Leg lift', kind: 'acc', inc: 5, bw: true, muscles: ['core'], cue: 'Lying on the floor or a bench (or the captain’s chair at the gym). Low back pressed down the whole time; bend the knees if it starts to lift. Slow on the way down.' },
+  machinecrunch: { name: 'Crunch machine', gym: true, kind: 'acc', inc: 10, muscles: ['core'], cue: 'Curl your ribs toward your pelvis, pause and squeeze, slow on the way back. Stop if your low back complains.' },
+  abroll: { name: 'Ab roll', homeOnly: true, kind: 'acc', inc: 5, bw: true, muscles: ['core'], cue: 'From the knees, roll out only as far as you can without your hips sagging or low back arching, then pull back with your abs.' },
+  cablecrunch: { name: 'Kneeling cable crunch', gym: true, kind: 'acc', inc: 10, muscles: ['core'], cue: 'Rope behind the head, hips still, curl your ribs toward your pelvis. Pause and squeeze.' },
+  revcrunch: { name: 'Reverse crunch', kind: 'acc', inc: 5, bw: true, muscles: ['core'], cue: 'Knees bent, roll your hips up off the floor, slow lowering.' },
   dbcalf: { name: 'Dumbbell calf raise', kind: 'acc', inc: 5, muscles: ['calves'], cue: 'Balls of the feet on a plate or step, full stretch, pause at the bottom.' },
 };
 export const exName = (id) => (EXERCISES[id] || { name: id }).name;
@@ -145,6 +151,8 @@ export const ALTERNATIVES = {
   slcalf: ['calf', 'smithcalf'],
   dbrow: ['hexrow', 'csrow'],
   legpress: ['splitsquat'],
+  legraise: ['revcrunch', 'deadbug'],
+  machinecrunch: ['cablecrunch', 'revcrunch'],
 };
 
 /** The at-home version of each exercise in the program. Anything not listed is done as written.
@@ -168,6 +176,8 @@ export const HOME = {
   cmj: 'skater',
   frontsquat: 'gobletsquat',
   pushdown: 'homepushdown',
+  // Abs
+  machinecrunch: 'abroll', // ab rolls are a home thing; leg lifts work anywhere
 };
 
 /* ---------- The lift days ----------
@@ -190,7 +200,8 @@ export const DAYS = {
       { ex: 'bss', sets: 3, lo: 6, hi: 8, rest: 120 },
       { ex: 'pullup', sets: 3, lo: 6, hi: 10, rest: 90, ss: 'A' },
       { ex: 'csrow', sets: 3, lo: 8, hi: 12, rest: 90, ss: 'A' },
-      { ex: 'pallof', sets: 3, lo: 10, hi: 10, rest: 60 },
+      { ex: 'pallof', sets: 3, lo: 10, hi: 10, rest: 60, ss: 'B' },
+      { ex: 'legraise', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
     ],
   },
   d2: {
@@ -217,11 +228,12 @@ export const DAYS = {
       { ex: 'cmj', sets: 4, lo: 3, hi: 3, rest: 90 },
       { ex: 'frontsquat', main: true, rest: 180 },
       { ex: 'slrdl', sets: 3, lo: 8, hi: 8, rest: 90 },
-      { ex: 'dbpress', sets: 3, lo: 6, hi: 10, rest: 120 },
-      { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'A' },
-      { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'A' },
-      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
-      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'B' },
+      { ex: 'dbpress', sets: 3, lo: 6, hi: 10, rest: 120, ss: 'A' },
+      { ex: 'machinecrunch', sets: 3, lo: 10, hi: 15, rest: 120, ss: 'A' },
+      { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
+      { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
+      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C' },
+      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'C' },
     ],
   },
 
@@ -236,7 +248,8 @@ export const DAYS = {
       { ex: 'boxjump', sets: 4, lo: 3, hi: 3, rest: 90 },
       { ex: 'slapproach', sets: 3, lo: 3, hi: 3, rest: 60 },
       { ex: 'trapbar', main: true, rest: 210 },
-      { ex: 'bss', sets: 3, lo: 6, hi: 8, rest: 120 },
+      { ex: 'bss', sets: 3, lo: 6, hi: 8, rest: 120, ss: 'K' },
+      { ex: 'legraise', sets: 3, lo: 10, hi: 15, rest: 120, ss: 'K' },
       { ex: 'pullup', sets: 3, lo: 6, hi: 10, rest: 90, ss: 'A' },
       { ex: 'csrow', sets: 3, lo: 8, hi: 12, rest: 90, ss: 'A' },
       { ex: 'dbpress', sets: 3, lo: 6, hi: 10, rest: 90, ss: 'B' },
@@ -258,6 +271,7 @@ export const DAYS = {
       { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
       { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C' },
       { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'C' },
+      { ex: 'machinecrunch', sets: 3, lo: 10, hi: 15, rest: 45 },
     ],
   },
 
@@ -287,7 +301,8 @@ export const DAYS = {
       { ex: 'bench', main: true, rest: 210 },
       { ex: 'pullup', sets: 3, lo: 6, hi: 10, rest: 90, ss: 'A' },
       { ex: 'csrow', sets: 3, lo: 8, hi: 12, rest: 90, ss: 'A' },
-      { ex: 'dbpress', sets: 3, lo: 6, hi: 10, rest: 120 },
+      { ex: 'dbpress', sets: 3, lo: 6, hi: 10, rest: 120, ss: 'C' },
+      { ex: 'legraise', sets: 3, lo: 10, hi: 15, rest: 120, ss: 'C' },
       { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
       { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
     ],
@@ -312,7 +327,8 @@ export const DAYS = {
     short: 'Upper · size',
     legs: false,
     slots: [
-      { ex: 'inclinedb', sets: 4, lo: 8, hi: 12, rest: 120 },
+      { ex: 'inclinedb', sets: 4, lo: 8, hi: 12, rest: 120, ss: 'K' },
+      { ex: 'machinecrunch', sets: 4, lo: 10, hi: 15, rest: 120, ss: 'K' },
       { ex: 'dbrow', sets: 3, lo: 10, hi: 12, rest: 90, ss: 'A' },
       { ex: 'pushup', sets: 3, lo: 10, hi: 15, rest: 90, ss: 'A' },
       { ex: 'rearfly', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
@@ -322,6 +338,12 @@ export const DAYS = {
     ],
   },
 };
+
+// Superset letters go A, B, C… in the order they come up in each day.
+for (const day of Object.values(DAYS)) {
+  const map = {};
+  for (const sl of day.slots) if (sl.ss) sl.ss = map[sl.ss] || (map[sl.ss] = String.fromCharCode(65 + Object.keys(map).length));
+}
 
 /** How many lift days a week, and which days. Picked in Plan or Settings ('split'); 3 is the original. */
 export const SPLITS = {

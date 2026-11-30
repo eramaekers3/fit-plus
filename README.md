@@ -23,6 +23,9 @@ reps and rest from what you logged last time, then adjusts for how you feel toda
   2 folds it into two longer full-body days (Day A, Day B); 4 is lower / upper / lower / upper. All three use
   the same exercises, so weights carry over. The week plan never puts two leg days back to back, but an
   upper day can sit next to another lift. The days are `DAYS` and `SPLITS` in `src/lib/program.js`.
+- **Abs** — two short pieces a week, each paired as a superset with a lift you're already resting from:
+  leg lifts and the crunch machine (ab rolls instead of the machine at home). 3 days: Day 1 and Day 3;
+  2 days: Day A and Day B; 4 days: Upper 1 and Upper 2.
 - **Usual lift times** — fit+ notes when you start each workout. Once you've started at about the same time
   (within 45 min) on the same weekday in 2 of the last 3 weeks, that becomes your usual time: the week plan on
   Today puts that weekday's lift there (marked "usual") when your calendar's free, and the lift-day reminders
