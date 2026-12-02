@@ -151,3 +151,27 @@ export async function clearPushTimer(key) {
   if (!session) return;
   await supabase.from('push_timers').delete().match({ user_id: session.user.id, app: APP, key }).then(() => {}, () => {});
 }
+
+/*
+ * A run of timers, one per step of something that keeps going on its own (a stretch routine).
+ * Keys are `${prefix}-0`, `${prefix}-1`… and share one tag on the phone, so each replaces the last.
+ * Calls run one after another, so locking and unlocking quickly can't leave stale timers behind.
+ */
+let chain = Promise.resolve();
+const inOrder = (fn) => (chain = chain.then(fn, fn));
+
+/** Replaces the run with these: [{ at: ms, title, body, url }]. */
+export function setPushTimers(prefix, list) {
+  return inOrder(async () => {
+    if (!pushOn() || !supabase) return;
+    const session = await signedInSession();
+    if (!session) return;
+    const uid = session.user.id;
+    await supabase.from('push_timers').delete().eq('user_id', uid).eq('app', APP).like('key', `${prefix}-%`).then(() => {}, () => {});
+    if (!list.length) return;
+    const rows = list.map((t, i) => ({ user_id: uid, app: APP, key: `${prefix}-${i}`, fire_at: new Date(t.at).toISOString(), title: t.title, body: t.body || '', url: t.url || '/' }));
+    await supabase.from('push_timers').upsert(rows, { onConflict: 'user_id,app,key' }).then(() => {}, () => {});
+  });
+}
+
+export const clearPushTimers = (prefix) => setPushTimers(prefix, []);

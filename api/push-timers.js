@@ -19,9 +19,10 @@ export default async function handler(req, res) {
   for (const t of due || []) {
     // Long gone (the phone was offline, or the cron was paused): not worth a buzz now.
     if (Date.now() - Date.parse(t.fire_at) > 5 * 60 * 1000) continue;
+    // A run of steps (st-0, st-1…) shares one tag, so each step replaces the last on the phone.
     try {
       const subs = (await subsByUser(db, t.user_id)).get(t.user_id) || [];
-      if (subs.length) sent += await sendTo(db, subs, { key: `${t.key}:${t.fire_at}`, tag: t.key, title: t.title, body: t.body, url: t.url, ttl: 120 });
+      if (subs.length) sent += await sendTo(db, subs, { key: `${t.key}:${t.fire_at}`, tag: t.key.replace(/-\d+$/, ''), title: t.title, body: t.body, url: t.url, ttl: 120 });
     } catch (e) {
       console.log('timer push failed', e.message);
     }

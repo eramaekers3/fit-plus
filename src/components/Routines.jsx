@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSettings, saveSettings } from '../store.js';
 import { useSessions } from '../lib/data.js';
 import { todayISO } from '../lib/dates.js';
@@ -7,6 +7,7 @@ import { PRESETS, ACTIVITIES, presetItems, routineMeta, routineSecs, buildAdapti
 import { haptic } from '../lib/haptics.js';
 import { toast } from '../lib/toast.js';
 import { Icon, Sheet } from './ui.jsx';
+import { setPushTimers, clearPushTimers } from '../lib/push.js';
 
 const clock = (secs) => {
   const s = Math.max(0, Math.ceil(secs));
@@ -283,6 +284,18 @@ export function AdaptiveSheet({ kind: startKind, onClose, prefillSore = null, ac
 
 /* ---------- The player ---------- */
 
+/** The notification for the start of a step (or the end, when there's no step): short, what to do first. */
+function stepNote(st, kind, total) {
+  if (!st) return { title: kind === 'warm' ? 'Warm-up done' : 'Stretch done', body: `${Math.round(total / 60)} min` };
+  const amount = st.s.reps ? `${st.s.reps}` : `${st.s.secs}s`;
+  if (st.kind === 'hold') {
+    const side = st.label.startsWith('Side') ? ` · ${st.label.toLowerCase()}` : '';
+    return { title: `${kind === 'warm' ? 'Start' : 'Hold'} ${st.s.name}`, body: `${amount}${side}` };
+  }
+  if (st.label === 'Switch sides') return { title: 'Switch sides', body: `${st.s.name} · side 2` };
+  return { title: 'Rest', body: `Next: ${st.s.name}` };
+}
+
 /** The timeline: get ready, go (side 1), switch, go (side 2), next… */
 function stepsOf(items, kind) {
   const out = [];
@@ -301,16 +314,34 @@ function stepsOf(items, kind) {
 /**
  * Plays a routine with a timer per move. `onFinish` runs once when the last move ends.
  * Used by every warm-up and stretch, tonight's included.
+ *
+ * It runs on the real clock, not on ticks: iPhone freezes the page when the screen locks or you
+ * switch apps, so the routine keeps going anyway and catches up when you come back. While the
+ * app is out of sight, each step (rest, what's next, switch sides, done) arrives as a notification.
  */
 export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, onFinish, finishText }) {
   const steps = useMemo(() => stepsOf(items, kind), [items, kind]);
-  const [at, setAt] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [left, setLeft] = useState(steps[0].secs);
+  // When each step starts, in seconds from the start of the routine.
+  const starts = useMemo(() => {
+    let t = 0;
+    return steps.map((st) => {
+      const a = t;
+      t += st.secs;
+      return a;
+    });
+  }, [steps]);
+  const total = useMemo(() => steps.reduce((a, st) => a + st.secs, 0), [steps]);
+  const [start, setStart] = useState(() => Date.now()); // when step 1 began, moved by pauses and skips
+  const [pausedAt, setPausedAt] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
-  const endRef = useRef(Date.now() + steps[0].secs * 1000);
-  const lastTick = useRef(null);
-  const total = useMemo(() => steps.reduce((a, s) => a + s.secs, 0), [steps]);
+  const paused = pausedAt != null;
+
+  const elapsed = ((paused ? pausedAt : now) - start) / 1000;
+  let at = 0;
+  while (at + 1 < steps.length && starts[at + 1] <= elapsed) at++;
+  const left = Math.max(0, starts[at] + steps[at].secs - elapsed);
+  const over = elapsed >= total;
 
   // Keep the screen on (iOS 16.4+; ignored where unsupported).
   useEffect(() => {
@@ -325,48 +356,79 @@ export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, on
     };
   }, []);
 
+  // The clock.
+  useEffect(() => {
+    if (paused || finished) return undefined;
+    const id = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(id);
+  }, [paused, finished]);
+
+  // A buzz when each step starts, and a tick for the last three seconds of a hold.
+  const whole = Math.ceil(left);
+  useEffect(() => {
+    if (document.visibilityState === 'visible' && !finished) haptic(steps[at].kind === 'hold' ? 'success' : 'tick');
+  }, [at, steps, finished]);
+  useEffect(() => {
+    if (steps[at].kind === 'hold' && whole <= 3 && whole > 0 && !paused && document.visibilityState === 'visible') haptic('tick');
+  }, [whole, at, steps, paused]);
+
+  // The end.
+  useEffect(() => {
+    if (!over || finished) return;
+    setFinished(true);
+    onFinish && onFinish();
+    haptic('big');
+    toast(kind === 'warm' ? 'Warmed up. Go get it.' : 'Stretch done.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over, finished]);
+
+  // Out of sight (locked, another app): every step still to come is sent as a notification.
+  // Back in the app: they're taken back, and the screen and haptics take over again.
+  useEffect(() => {
+    const plan = () => {
+      if (document.visibilityState === 'visible' || paused || finished) return clearPushTimers('st');
+      const t = (Date.now() - start) / 1000;
+      const list = [];
+      for (let k = 0; k <= steps.length; k++) {
+        if (k < steps.length && starts[k] <= t) continue;
+        const atMs = start + (k < steps.length ? starts[k] : total) * 1000;
+        list.push({ at: atMs, ...stepNote(steps[k], kind, total), url: '/#today' });
+      }
+      return setPushTimers('st', list);
+    };
+    plan();
+    document.addEventListener('visibilitychange', plan);
+    return () => document.removeEventListener('visibilitychange', plan);
+  }, [start, paused, finished, steps, starts, total, kind]);
+  useEffect(() => () => void clearPushTimers('st'), []);
+
   const go = (n) => {
     if (n >= steps.length) {
-      setFinished(true);
-      onFinish && onFinish();
-      haptic('big');
-      toast(kind === 'warm' ? 'Warmed up. Go get it.' : 'Stretch done.');
+      setStart(Date.now() - total * 1000);
+      setNow(Date.now());
       return;
     }
     const i = Math.max(0, n);
-    setAt(i);
-    setLeft(steps[i].secs);
-    endRef.current = Date.now() + steps[i].secs * 1000;
-    lastTick.current = null;
-    haptic(steps[i].kind === 'hold' ? 'success' : 'tick');
+    const t = Date.now();
+    setStart(t - starts[i] * 1000);
+    setNow(t);
+    if (paused) setPausedAt(t);
   };
 
-  useEffect(() => {
-    if (paused || finished) return undefined;
-    const id = setInterval(() => {
-      const rem = (endRef.current - Date.now()) / 1000;
-      setLeft(rem);
-      const whole = Math.ceil(rem);
-      if (steps[at].kind === 'hold' && whole <= 3 && whole > 0 && lastTick.current !== whole) {
-        lastTick.current = whole;
-        haptic('tick');
-      }
-      if (rem <= 0) go(at + 1);
-    }, 200);
-    return () => clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, paused, finished]);
-
   const toggle = () => {
-    if (paused) endRef.current = Date.now() + left * 1000;
-    setPaused(!paused);
+    const t = Date.now();
+    if (paused) {
+      setStart((s0) => s0 + (t - pausedAt));
+      setPausedAt(null);
+      setNow(t);
+    } else setPausedAt(t);
     haptic('tick');
   };
 
   const style = hue ? { '--rc': hue } : undefined;
   const step = steps[at];
   const next = items[step.i + 1];
-  const remaining = steps.slice(at + 1).reduce((a, s) => a + s.secs, 0) + Math.max(0, left);
+  const remaining = Math.max(0, total - elapsed);
   const pct = Math.min(1, Math.max(0, 1 - left / step.secs));
 
   if (finished) {
