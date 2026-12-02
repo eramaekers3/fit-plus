@@ -36,9 +36,10 @@ const notify = () => ({ rest: true, sound: true, ...((get(SETTINGS_ID) || {}).no
 /** Tells the server when this rest ends (or that it was skipped). */
 function syncPush() {
   if (timer && notify().rest) {
+    // "Next set" / "Bulgarian split squat · set 3 of 4"; after the last set, "Finish workout".
     setPushTimer('rest', timer.ends, {
-      title: 'Rest’s up',
-      body: timer.next ? `Next: ${timer.next}` : 'Time for the next set.',
+      title: timer.next ? 'Next set' : 'Finish workout',
+      body: timer.next || 'Last set done',
       url: '/#train',
     });
   } else clearPushTimer('rest');

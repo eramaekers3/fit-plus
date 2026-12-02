@@ -256,12 +256,6 @@ function NotifySection({ signedIn }) {
           {day('weighDay', 'Weigh-in day')}
           {time('weighAt', 'Weigh-in time', 5, 11)}
         </label>
-        <label className="toggle">
-          <input type="checkbox" {...sw} checked={n.cardio} onChange={(e) => setN({ cardio: e.target.checked })} />
-          <span>Zone 2 check-in if you’re behind for the week</span>
-          {day('cardioDay', 'Zone 2 check-in day')}
-          {time('cardioAt', 'Zone 2 check-in time', 12, 22)}
-        </label>
       </div>
     </section>
   );

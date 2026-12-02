@@ -18,8 +18,9 @@ export default async function handler(req, res) {
     if (!subs.length) return res.status(400).json({ error: 'No phones have fit+ notifications on yet.' });
     const sent = await sendTo(db, subs, {
       key: `test:${Date.now()}`,
-      title: 'fit+ notifications are on',
-      body: 'You’ll get a buzz when rest is up, plus lift-day, stretch and weekly check-ins.',
+      tag: 'test',
+      title: 'Notifications on',
+      body: 'Rest timer, lift days, stretch, weigh-in',
       url: '/#today',
     });
     res.status(200).json({ sent });

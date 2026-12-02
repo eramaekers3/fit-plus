@@ -366,11 +366,11 @@ function nextUp(session, it, setIdx) {
   if (it.ss) {
     const pair = items.filter((x) => x.ss === it.ss);
     const other = pair.find((x) => x.key !== it.key);
-    if (other && (other.log || []).length <= setIdx && (other.log || []).length < other.sets) return `${other.name}, set ${(other.log || []).length + 1}`;
+    if (other && (other.log || []).length <= setIdx && (other.log || []).length < other.sets) return `${other.name} · set ${(other.log || []).length + 1} of ${other.sets}`;
   }
-  if (setIdx + 1 < it.sets) return `${it.name}, set ${setIdx + 2}`;
+  if (setIdx + 1 < it.sets) return `${it.name} · set ${setIdx + 2} of ${it.sets}`;
   const after = items.slice(items.findIndex((x) => x.key === it.key) + 1).find((x) => (x.log || []).length < x.sets);
-  return after ? after.name : 'Finish up';
+  return after ? `${after.name} · set ${(after.log || []).length + 1} of ${after.sets}` : '';
 }
 
 function ExerciseCard({ it, session, updItem, open: isOpen, onToggle }) {

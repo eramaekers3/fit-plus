@@ -65,7 +65,7 @@ self.addEventListener('push', (e) => {
     data = { body: e.data && e.data.text() };
   }
   e.waitUntil(
-    self.registration.showNotification(data.title || 'fit+', {
+    self.registration.showNotification(data.title || '', {
       body: data.body || '',
       tag: data.tag,
       renotify: !!data.tag,

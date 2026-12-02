@@ -13,9 +13,6 @@ export const DEFAULT_NOTIFY = {
   weigh: true,
   weighDay: 1,
   weighAt: 7 * 60 + 30,
-  cardio: true, // zone 2 check-in if you're behind for the week
-  cardioDay: 4,
-  cardioAt: 19 * 60,
 };
 export const LEAD = 30;
 
@@ -25,13 +22,8 @@ const GRACE = 4;
 const isDue = (nowMin, target) => nowMin - target >= 0 && nowMin - target < GRACE;
 
 const pad = (n) => String(n).padStart(2, '0');
-export const minLabel = (m) => {
-  let h = Math.floor(m / 60) % 24;
-  const mm = m % 60;
-  const ap = h >= 12 ? 'PM' : 'AM';
-  h = h % 12 || 12;
-  return mm ? `${h}:${pad(mm)} ${ap}` : `${h} ${ap}`;
-};
+// Notifications are short: "9:00", "4:30" (no am/pm).
+export const minLabel = (m) => `${(Math.floor(m / 60) % 24) % 12 || 12}:${pad(m % 60)}`;
 export const addDays = (s, n) => {
   const d = new Date(`${s}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -58,19 +50,19 @@ export function anyDue(notify, date, min) {
   return (
     (n.lift && (isDue(min, n.liftAt) || n.liftLead)) ||
     (n.stretch && isDue(min, n.stretchAt)) ||
-    (n.weigh && dow === n.weighDay && isDue(min, n.weighAt)) ||
-    (n.cardio && dow === n.cardioDay && isDue(min, n.cardioAt))
+    (n.weigh && dow === n.weighDay && isDue(min, n.weighAt))
   );
 }
 
 /**
- * Returns [{ key, title, body, url }] for reminders due at `now`.
+ * Returns [{ key, tag, title, body, url }] for reminders due at `now`.
+ * Style: the title says what to do, the line under it gives one detail. No app name, no emoji.
+ * `tag` is the kind: a new one replaces the last of the same kind on the phone.
  *   notify:     settings.notify
  *   lifts:      today's planned lifts from the week plan [{ label, start?, end?, main? }]
  *   liftedToday, stretched, weighedToday: booleans
- *   z2, z2Goal: zone 2 minutes logged this week, and the weekly goal
  */
-export function dueNotifications({ now, tz, notify, lifts = [], liftedToday = false, stretched = false, weighedToday = false, z2 = 0, z2Goal = 150 }) {
+export function dueNotifications({ now, tz, notify, lifts = [], liftedToday = false, stretched = false, weighedToday = false }) {
   const n = { ...DEFAULT_NOTIFY, ...(notify || {}) };
   const { date, min } = localParts(now, tz);
   const dow = dowOf(date);
@@ -81,41 +73,21 @@ export function dueNotifications({ now, tz, notify, lifts = [], liftedToday = fa
     const l = lifts[0];
     const when = l.start != null ? `${minLabel(l.start)}${l.end != null ? `–${minLabel(l.end)}` : ''}` : '';
     if (isDue(min, n.liftAt) && (l.start == null || l.start - LEAD > min)) {
-      out.push({
-        key: `lift:${date}`,
-        title: `Lift day: ${l.label}`,
-        body: [when ? `${l.habit ? 'Your usual time' : 'Planned'} ${when}` : 'No time picked yet', l.main ? `main lift: ${l.main}` : ''].filter(Boolean).join(' · ') + '.',
-        url: '/#train',
-      });
+      out.push({ key: `lift:${date}`, tag: 'lift', title: 'Lift today', body: when ? `${l.label} · ${when}` : l.label, url: '/#train' });
     }
     if (n.liftLead && l.start != null && isDue(min, l.start - LEAD)) {
-      out.push({ key: `lift-lead:${date}:${l.start}`, title: `Gym in ${LEAD} min: ${l.label}`, body: `${when}. Warm-up first, then jumps.`, url: '/#train' });
+      out.push({ key: `lift-lead:${date}:${l.start}`, tag: 'lift', title: 'Head to the gym', body: `${l.label} · ${when}`, url: '/#train' });
     }
   }
 
   // 2. Tonight's stretch.
   if (n.stretch && !stretched && isDue(min, n.stretchAt)) {
-    out.push({ key: `stretch:${date}`, title: 'Tonight’s stretch', body: 'About 5 minutes, picked for what you trained. Hamstrings included.', url: '/#today' });
+    out.push({ key: `stretch:${date}`, tag: 'stretch', title: 'Stretch tonight', body: '5 min', url: '/#today' });
   }
 
   // 3. Weekly weigh-in.
   if (n.weigh && dow === n.weighDay && !weighedToday && isDue(min, n.weighAt)) {
-    out.push({ key: `weigh:${date}`, title: 'Weigh-in day', body: 'Step on the scale before breakfast and log it.', url: '/#weigh' });
-  }
-
-  // 4. Zone 2 check-in, only when you're behind pace for the week.
-  if (n.cardio && dow === n.cardioDay && isDue(min, n.cardioAt)) {
-    const pace = Math.round((z2Goal * dow) / 7);
-    if (z2 < pace) {
-      const left = Math.max(0, z2Goal - z2);
-      const daysLeft = 7 - dow;
-      out.push({
-        key: `cardio:${date}`,
-        title: `Zone 2: ${z2} of ${z2Goal} min`,
-        body: `${left} min to go${daysLeft ? ` in ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : ' today'} — about ${Math.ceil(left / Math.max(1, daysLeft))} min a day.`,
-        url: '/#today',
-      });
-    }
+    out.push({ key: `weigh:${date}`, tag: 'weigh', title: 'Weigh in', body: 'Before breakfast', url: '/#weigh' });
   }
 
   return out;
