@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { put, patch, remove, useSettings, saveSettings } from '../store.js';
 import { useSessions, useCardio, useOpenSession } from '../lib/data.js';
-import { prescribe, weekInfo, nextDay, prsIn, swapItem } from '../lib/engine.js';
-import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions } from '../lib/program.js';
+import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions } from '../lib/engine.js';
+import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions, EQUIP, eqUnit, equipFor, itemEq } from '../lib/program.js';
 import { todayISO, addDays, fmt } from '../lib/dates.js';
 import { newId } from '../lib/ids.js';
 import { startRest, stopRest } from '../lib/rest.js';
@@ -259,6 +259,16 @@ function Workout({ session }) {
 
   const updItem = (key, fn) => patch(session.id, { items: (session.items || []).map((it) => (it.key === key ? fn(it) : it)) });
 
+  // Exercises start folded. The one you're on (both halves of a superset, and anything you've
+  // started but not finished) opens by itself; tap any header to open or fold it yourself.
+  const [opened, setOpened] = useState({}); // key -> true/false, set by tapping
+  const live = items.filter((x) => !x.skipped && (x.log || []).length < x.sets);
+  const first = live[0];
+  const current = new Set(
+    live.filter((x) => x === first || (first && first.ss && x.ss === first.ss) || (x.log || []).length > 0).map((x) => x.key)
+  );
+  const isOpen = (key) => opened[key] ?? current.has(key);
+
   return (
     <>
       <header className="dayhead">
@@ -326,7 +336,14 @@ function Workout({ session }) {
       )}
 
       {items.map((it) => (
-        <ExerciseCard key={it.key} it={it} session={session} updItem={updItem} />
+        <ExerciseCard
+          key={it.key}
+          it={it}
+          session={session}
+          updItem={updItem}
+          open={isOpen(it.key)}
+          onToggle={() => { setOpened((o) => ({ ...o, [it.key]: !isOpen(it.key) })); haptic('tick'); }}
+        />
       ))}
 
       <button className="btn wide big-btn" onClick={() => setFinishing(true)}>
@@ -356,7 +373,9 @@ function nextUp(session, it, setIdx) {
   return after ? after.name : 'Finish up';
 }
 
-function ExerciseCard({ it, session, updItem }) {
+function ExerciseCard({ it, session, updItem, open: isOpen, onToggle }) {
+  const s = useSettings();
+  const sessions = useSessions();
   const log = it.log || [];
   const doneAll = log.length >= it.sets;
   const [editing, setEditing] = useState(null); // index of a logged set being changed
@@ -390,6 +409,17 @@ function ExerciseCard({ it, session, updItem }) {
 
   const swapSheet = swapping && <SwapSheet it={it} session={session} updItem={updItem} onClose={() => setSwapping(false)} />;
 
+  // Dumbbell / barbell / cable, each with the weight it would start at.
+  const curEq = itemEq(it);
+  const eqOpts = useMemo(() => (curEq && isOpen ? eqOptions(it, { session, sessions, settings: s }) : []), [it, curEq, isOpen, session, sessions, s]);
+  const pickEq = (eq) => {
+    if (eq === curEq) return;
+    if (log.length && !window.confirm(`Switch to ${EQUIP[eq].name.toLowerCase()}? The ${log.length} set${log.length > 1 ? 's' : ''} you logged go.`)) return;
+    updItem(it.key, (x) => setEquip(x, eq, { session, sessions, settings: s }));
+    haptic('tick');
+  };
+  const unit = it.bw ? 'lb added' : it.assist ? 'lb help' : curEq ? eqUnit(curEq, eqN(it)) : `lb${it.perSide ? ' each' : ''}`;
+
   if (it.skipped) {
     return (
       <section className="card ex-card skipped">
@@ -406,14 +436,34 @@ function ExerciseCard({ it, session, updItem }) {
     );
   }
 
+  if (!isOpen) {
+    return (
+      <section className={`card ex-card folded k-${it.kind}${doneAll ? ' all-done' : ''}`}>
+        <button className="ex-fold-head" onClick={onToggle} aria-expanded="false">
+          <span className="ex-title">
+            {it.ss && <span className="ss-tag">{it.ss}</span>}
+            <span className="ex-fold-text">
+              <b className="ex-name">{it.name}</b>
+              <span className="muted small">{rx(it)}</span>
+            </span>
+          </span>
+          <span className="ex-fold-side">
+            <span className="meta">{doneAll ? 'Done ✓' : log.length ? `${log.length}/${it.sets}` : `${it.sets} sets`}</span>
+            <Icon name="down" size={16} />
+          </span>
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className={`card ex-card k-${it.kind}${doneAll ? ' all-done' : ''}`}>
-      <div className="ex-head">
+      <div className="ex-head" onClick={onToggle} role="button" tabIndex={0} aria-expanded="true">
         <div className="ex-title">
           {it.ss && <span className="ss-tag">{it.ss}</span>}
           <h3 className="ex-name">{it.name}</h3>
         </div>
-        <span className="ex-side">
+        <span className="ex-side" onClick={(e) => e.stopPropagation()}>
           <span className="meta">{doneAll ? 'Done ✓' : `rest ${Math.floor(it.rest / 60)}:${String(it.rest % 60).padStart(2, '0')}`}</span>
           {!doneAll && (
             <button className="mini swap-btn" aria-label={`Swap ${it.name}`} onClick={() => setSwapping(true)}><Icon name="swap" size={14} /> Swap</button>
@@ -425,6 +475,16 @@ function ExerciseCard({ it, session, updItem }) {
         {it.kind === 'acc' && it.lo !== it.hi && <span> · aim for {it.reps}</span>}
         {it.rir != null && <span> · {it.rir === 1 ? '1–2' : it.rir === 2 ? '2–3' : it.rir} in the tank</span>}
       </p>
+      {eqOpts.length > 0 && !doneAll && (
+        <div className="eq-seg" role="group" aria-label="Equipment">
+          {eqOpts.map((o) => (
+            <button key={o.eq} aria-pressed={curEq === o.eq} onClick={() => pickEq(o.eq)}>
+              <b>{EQUIP[o.eq].short}</b>
+              <span>{o.w != null ? `${o.w} lb` : 'new'}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {it.why.length > 0 && <p className="ex-why">{it.why.join(' · ')}</p>}
       {it.cue && <p className="ex-cue">{it.cue}</p>}
 
@@ -440,7 +500,7 @@ function ExerciseCard({ it, session, updItem }) {
               onChange={(e) => updItem(it.key, (x) => ({ ...x, w: e.target.value === '' ? null : Number(e.target.value.replace(/[^\d.]/g, '')) }))}
               aria-label="Weight in pounds"
             />
-            <span>{it.bw ? 'lb added' : it.assist ? 'lb help' : 'lb'}{it.perSide && !it.bw ? ' each' : ''}</span>
+            <span>{unit}</span>
           </label>
           <button className="icon-btn" aria-label={`${it.inc} lb heavier`} onClick={() => setW((it.w ?? 0) + it.inc)}><Icon name="plus" /></button>
         </div>
@@ -510,6 +570,9 @@ function ExerciseCard({ it, session, updItem }) {
     </section>
   );
 }
+
+/** How many dumbbells an item uses (for "lb each"). */
+const eqN = (it) => (equipFor(it.ex) || { n: 1 }).n;
 
 /* ---------- Swapping an exercise mid-workout ---------- */
 

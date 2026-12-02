@@ -1540,3 +1540,26 @@ p.banner { margin: 0; }
 .swap-list { margin-top: 4px; }
 .swap-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; background: none; border: 0; color: inherit; padding: 0; }
 .keep-toggle { margin-top: 14px; }
+
+/* Folded exercise cards: tap the header to open; the one you're on opens by itself. */
+.ex-card.folded { padding: 0; }
+.ex-fold-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 12px 14px; background: none; border: 0; color: inherit; text-align: left; font: inherit;
+}
+.ex-fold-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ex-fold-text .ex-name { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ex-fold-side { display: flex; align-items: center; gap: 6px; flex: none; color: var(--muted); }
+.ex-card.folded.all-done > * { opacity: 0.6; }
+.ex-head[role='button'] { cursor: pointer; }
+
+/* Dumbbell / barbell / cable switch, each showing the weight it would start at. */
+.eq-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 4px; }
+.eq-seg button {
+  display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 4px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--raised); color: inherit; font: inherit;
+}
+.eq-seg button b { font-size: 13px; }
+.eq-seg button span { font-size: 11.5px; color: var(--muted); }
+.eq-seg button[aria-pressed='true'] { border-color: var(--sun); background: color-mix(in srgb, var(--sun) 16%, var(--raised)); }
+.eq-seg button[aria-pressed='true'] span { color: inherit; }

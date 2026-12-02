@@ -1,7 +1,9 @@
 -- fit+ notifications. Safe to run more than once.
 -- Run it in Supabase: Dashboard → SQL Editor → New query → paste → Run.
--- First replace {{FIT_URL}} with fit+'s address (https://fit-plus-sage.vercel.app) and {{FIT_CRON_SECRET}}
--- with the CRON_SECRET set on the fit-plus project in Vercel.
+-- The address and the cron secret live in Supabase's vault, so this runs as-is. Once, if missing
+-- (same secret as CRON_SECRET on the fit-plus project in Vercel):
+--   select vault.create_secret('https://fit-plus-sage.vercel.app', 'fit_app_url');
+--   select vault.create_secret('<CRON_SECRET>', 'fit_cron_secret');
 --
 -- push_subscriptions and push_log come from lifestyle+ (its supabase/push.sql); all three apps
 -- share them, and each phone's row says which app it's for.
@@ -56,8 +58,8 @@ select cron.schedule(
   '* * * * *',
   $cron$
     select net.http_post(
-      url := '{{FIT_URL}}/api/push-tick',
-      headers := jsonb_build_object('Authorization', 'Bearer {{FIT_CRON_SECRET}}', 'Content-Type', 'application/json'),
+      url := (select decrypted_secret from vault.decrypted_secrets where name = 'fit_app_url') || '/api/push-tick',
+      headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'fit_cron_secret'), 'Content-Type', 'application/json'),
       body := '{}'::jsonb,
       timeout_milliseconds := 20000
     );
@@ -70,8 +72,8 @@ select cron.schedule(
   '5 seconds',
   $cron$
     select net.http_post(
-      url := '{{FIT_URL}}/api/push-timers',
-      headers := jsonb_build_object('Authorization', 'Bearer {{FIT_CRON_SECRET}}', 'Content-Type', 'application/json'),
+      url := (select decrypted_secret from vault.decrypted_secrets where name = 'fit_app_url') || '/api/push-timers',
+      headers := jsonb_build_object('Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'fit_cron_secret'), 'Content-Type', 'application/json'),
       body := '{}'::jsonb,
       timeout_milliseconds := 10000
     )

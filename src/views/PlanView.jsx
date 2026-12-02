@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useSettings, saveSettings } from '../store.js';
 import { useSessions } from '../lib/data.js';
 import { prescribe, weekInfo, historyOf, e1rm } from '../lib/engine.js';
-import { DAYS, dayIds, splitOf, SPLITS, PHASES, WARMUP, BACK_RULES, ALTERNATIVES, EXERCISES, dayLabel, exName, muscleName } from '../lib/program.js';
+import { DAYS, dayIds, splitOf, SPLITS, PHASES, WARMUP, BACK_RULES, ALTERNATIVES, EXERCISES, dayLabel, exName, muscleName, EQUIP, equipFor, itemEq } from '../lib/program.js';
 import { todayISO, fmt, addDays, weekStart } from '../lib/dates.js';
 import { openExercise } from '../lib/open.js';
 import { rx } from './TrainView.jsx';
@@ -238,7 +238,7 @@ export function ExerciseSheet({ exId, onClose }) {
             return (
               <li key={h.session.id + h.item.key} className="row">
                 <span className="row-title">
-                  <b>{fmt(h.date, { month: 'short', day: 'numeric' })}{h.deload ? ' · deload' : ''}</b>
+                  <b>{fmt(h.date, { month: 'short', day: 'numeric' })}{h.deload ? ' · deload' : ''}{equipFor(exId) ? ` · ${EQUIP[itemEq(h.item)].short}` : ''}</b>
                   <span className="muted small">{h.item.log.map((l) => (ex.kind === 'jump' ? `${l.reps}${l.w ? ` × ${l.w} lb` : ''}${l.h ? `@${l.h}″` : ''}` : `${l.w}×${l.reps}${l.rir != null ? ` (${l.rir})` : ''}`)).join(', ')}</span>
                 </span>
                 {best > 0 && !ex.bw && !ex.assist && <span className="meta">~{Math.round(best)}</span>}

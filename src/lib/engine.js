@@ -7,7 +7,7 @@
 //   weekSummary   lifts done, zone 2 minutes, hard sessions, sets per muscle
 //   e1rm, prsIn   estimated max and personal records
 
-import { EXERCISES, HOME, DAYS, dayIds, PHASES, MUSCLES, LEG_MUSCLES, muscleName, exName, CARDIO_TYPES } from './program.js';
+import { EXERCISES, HOME, DAYS, dayIds, PHASES, MUSCLES, LEG_MUSCLES, muscleName, exName, CARDIO_TYPES, EQUIP, equipFor, itemEq, eqName, eqInc } from './program.js';
 import { parse, addDays, weekStart } from './dates.js';
 
 /* ---------- Small helpers ---------- */
@@ -59,6 +59,66 @@ function workingWeight(item) {
 }
 
 const bestE1 = (item) => Math.max(0, ...(item.log || []).map((x) => e1rm(Number(x.w) || 0, x.reps, x.rir)));
+
+/* ---------- Dumbbell, barbell, cable ---------- */
+
+// How much more you move on a barbell, or on a cable stack, than with dumbbells (both dumbbells added
+// together). Starts from typical numbers and learns yours from lifts you've done more than one way.
+const EQ_TYPICAL = { db: 1, bb: 1.3, cable: 1.15 };
+const SAME_MOVE = { dbbench: 'bench' }; // different exercises, same movement
+
+/** Your barbell-to-dumbbell and cable-to-dumbbell ratios, from your best recent sets: { db, bb, cable, learned }. */
+export function eqRatios(sessions, before) {
+  const from = before ? addDays(before, -150) : null;
+  const best = {}; // move -> { db, bb, cable } in "both dumbbells" pounds for db
+  for (const s of done(sessions)) {
+    if ((before && s.date > before) || (from && s.date < from)) continue;
+    for (const it of s.items || []) {
+      const e = equipFor(it.ex);
+      if (!e || !(it.log || []).length) continue;
+      const eq = itemEq(it);
+      const move = SAME_MOVE[it.ex] || it.ex;
+      const v = bestE1(it) * (eq === 'db' ? e.n : 1);
+      best[move] = best[move] || {};
+      best[move][eq] = Math.max(best[move][eq] || 0, v);
+    }
+  }
+  const out = { ...EQ_TYPICAL, learned: {} };
+  for (const eq of ['bb', 'cable']) {
+    const samples = Object.entries(best).filter(([, b]) => b.db && b[eq]).map(([m, b]) => ({ m, r: b[eq] / b.db }))
+      .filter((x) => x.r > 0.6 && x.r < 2.5); // ignore odd ones (a bad log, a different grip)
+    if (samples.length) {
+      out[eq] = (EQ_TYPICAL[eq] + samples.reduce((t, x) => t + x.r, 0)) / (1 + samples.length);
+      out.learned[eq] = samples.map((x) => x.m);
+    }
+  }
+  return out;
+}
+
+/** Converts a weight between equipment for one exercise. n: dumbbells it uses. */
+export function convertW(w, fromEq, toEq, n, r = EQ_TYPICAL) {
+  if (!w || fromEq === toEq) return w;
+  const load = fromEq === 'db' ? w * n : w / r[fromEq];
+  return toEq === 'db' ? load / n : load * r[toEq];
+}
+
+/**
+ * Which equipment to start an exercise with: whatever you used the last two times at this place
+ * (gym or home), if they match; otherwise its usual one. One time on record counts.
+ */
+export function pickEq(exId, { sessions, date, home }) {
+  const e = equipFor(exId);
+  if (!e) return null;
+  const hist = historyOf(sessions, exId, date).filter((h) => !(h.date === date && !h.session.finishedAt));
+  const here = hist.filter((h) => !!h.session.home === !!home);
+  for (const pool of [here, hist]) {
+    if (pool.length === 1) return itemEq(pool[0].item);
+    if (pool.length >= 2) return itemEq(pool[0].item) === itemEq(pool[1].item) ? itemEq(pool[0].item) : e.def;
+  }
+  return e.def;
+}
+
+const eqWord = (eq, n) => (eq === 'db' ? (n === 2 ? 'lb dumbbells' : 'lb dumbbell') : eq === 'bb' ? 'lb on the bar' : 'lb on the stack');
 
 /* ---------- Prescribing a day ---------- */
 
@@ -113,6 +173,8 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
       why.push('Swapped for split squats: low back sore');
     }
     const ex = EXERCISES[exId];
+    const eq = pickEq(exId, { sessions, date, home });
+    const inc = eqInc(exId, eq);
     const actsMain = slot.main && ex.kind === 'main';
     const kind = ex.kind === 'jump' ? 'jump' : actsMain ? 'main' : 'acc';
 
@@ -181,16 +243,17 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
     }
 
     // Target weight and reps.
-    const target = targetFor({ exId, kind, lo, hi, date, deload, sessions, override: nextW[exId] });
+    const target = targetFor({ exId, kind, lo, hi, date, deload, sessions, override: nextW[exId], eq });
     let w = target.w;
-    if (w != null && mult < 1) w = roundTo(w * mult, ex.inc || 5);
+    if (w != null && mult < 1) w = roundTo(w * mult, inc);
     if (target.why) why.unshift(target.why);
 
     return {
       key: `${i}-${exId}`,
       slot: slot.ex,
       ex: exId,
-      name: ex.name,
+      name: eqName(exId, eq),
+      eq,
       kind,
       sets,
       lo,
@@ -198,6 +261,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
       reps: kind === 'acc' ? target.reps : lo,
       w,
       base: target.w,
+      tWhy: target.why || null,
       mult,
       rir,
       rest: slot.rest,
@@ -207,7 +271,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
       jumpW: !!ex.jumpW,
       noMeasure: !!ex.noMeasure,
       unit: ex.unit || 'reps',
-      inc: ex.inc || 5,
+      inc,
       bw: !!ex.bw,
       assist: !!ex.assist,
       cue: ex.cue,
@@ -250,7 +314,8 @@ export function swapItem(it, newId, { session, sessions, settings = {} }) {
       hi = slot.hi || 12;
     }
   }
-  const target = targetFor({ exId: newId, kind, lo, hi, date: session.date, deload, sessions, override: (settings.nextWeights || {})[newId] });
+  const eq = pickEq(newId, { sessions, date: session.date, home: !!session.home });
+  const target = targetFor({ exId: newId, kind, lo, hi, date: session.date, deload, sessions, override: (settings.nextWeights || {})[newId], eq });
   const from = it.swappedFrom || it.ex;
   const why = [];
   if (target.why) why.push(target.why);
@@ -259,7 +324,8 @@ export function swapItem(it, newId, { session, sessions, settings = {} }) {
     ...it,
     key: `${index}-${newId}`,
     ex: newId,
-    name: ex.name,
+    name: eqName(newId, eq),
+    eq,
     kind,
     sets,
     lo,
@@ -267,6 +333,7 @@ export function swapItem(it, newId, { session, sessions, settings = {} }) {
     reps: kind === 'acc' ? target.reps : lo,
     w: target.w,
     base: target.w,
+    tWhy: target.why || null,
     mult: 1,
     rir: kind === 'main' ? 2 : kind === 'acc' ? 1 : null,
     perSide: !!ex.perSide,
@@ -274,7 +341,7 @@ export function swapItem(it, newId, { session, sessions, settings = {} }) {
     jumpW: !!ex.jumpW,
     noMeasure: !!ex.noMeasure,
     unit: ex.unit || 'reps',
-    inc: ex.inc || 5,
+    inc: eqInc(newId, eq),
     bw: !!ex.bw,
     assist: !!ex.assist,
     cue: ex.cue,
@@ -287,6 +354,31 @@ export function swapItem(it, newId, { session, sessions, settings = {} }) {
 }
 
 /**
+ * Switches an exercise in a running workout to dumbbells, a barbell or the cable. Keeps its sets,
+ * reps and any easing for soreness; the weight comes from that equipment's own history, or is
+ * converted from what you've done with the others. Logged sets go (they were the other equipment).
+ */
+export function setEquip(it, eq, { session, sessions, settings = {} }) {
+  const target = targetFor({ exId: it.ex, kind: it.kind, lo: it.lo, hi: it.hi, date: session.date, deload: !!session.deload, sessions, override: (settings.nextWeights || {})[it.ex], eq });
+  const inc = eqInc(it.ex, eq);
+  const w = target.w != null && it.mult < 1 ? roundTo(target.w * it.mult, inc) : target.w;
+  const why = (it.why || []).filter((x) => x !== it.tWhy);
+  if (target.why) why.unshift(target.why);
+  return { ...it, eq, name: eqName(it.ex, eq), inc, w, base: target.w, tWhy: target.why || null, reps: it.kind === 'acc' ? target.reps : it.lo, why, log: [] };
+}
+
+/** What each piece of equipment would start at for this item: [{ eq, w }]. */
+export function eqOptions(it, { session, sessions, settings = {} }) {
+  const e = equipFor(it.ex);
+  if (!e) return [];
+  return e.options.map((eq) => {
+    if (eq === itemEq(it)) return { eq, w: it.w };
+    const t = targetFor({ exId: it.ex, kind: it.kind, lo: it.lo, hi: it.hi, date: session.date, deload: !!session.deload, sessions, override: null, eq });
+    return { eq, w: t.w != null && it.mult < 1 ? roundTo(t.w * it.mult, eqInc(it.ex, eq)) : t.w };
+  });
+}
+
+/**
  * The weight (and, for hypertrophy work, the reps) to aim for, from your history.
  *   main lifts:  same scheme as last time → +5 lb if every rep was there with 2+ in the tank, the same
  *                weight if you missed reps or went to failure, 5% less if you missed reps on 2+ sets.
@@ -295,10 +387,14 @@ export function swapItem(it, newId, { session, sessions, settings = {} }) {
  *   hypertrophy: hit the top of the range on every set → add weight and start at the bottom of the range;
  *                otherwise same weight, one more rep than your worst set.
  */
-export function targetFor({ exId, kind, lo, hi, date, deload, sessions, override }) {
+export function targetFor({ exId, kind, lo, hi, date, deload, sessions, override, eq }) {
   const ex = EXERCISES[exId];
-  const inc = ex.inc || 5;
-  const hist = historyOf(sessions, exId, date).filter((h) => !(h.date === date && !h.session.finishedAt));
+  const e = equipFor(exId);
+  if (e && !eq) eq = e.def;
+  const inc = e ? eqInc(exId, eq) : ex.inc || 5;
+  const every = historyOf(sessions, exId, date).filter((h) => !(h.date === date && !h.session.finishedAt));
+  // Only this equipment's sets count: dumbbell weights say nothing direct about the bar.
+  const hist = e ? every.filter((h) => itemEq(h.item) === eq) : every;
   if (kind === 'jump') {
     const heights = hist.flatMap((h) => h.item.log.map((x) => Number(x.h) || 0));
     if (ex.jumpW) {
@@ -311,6 +407,18 @@ export function targetFor({ exId, kind, lo, hi, date, deload, sessions, override
   if (override != null && override !== '') return { w: Number(override), reps: lo, why: 'Weight set by you' };
   const normal = hist.filter((h) => !h.deload);
   const last = normal[0] || hist[0];
+  if (!last && e && every.length) {
+    // Never done it this way: convert from the most recent way you have done it.
+    const src = every.find((h) => !h.deload) || every[0];
+    const srcEq = itemEq(src.item);
+    const r = eqRatios(sessions, date);
+    const max = convertW(bestE1(src.item), srcEq, eq, e.n, r);
+    const reps = lo;
+    const w = roundTo(weightFor(max, reps, 2), inc);
+    const ww = workingWeight(src.item);
+    const srcReps = Math.max(...src.item.log.map((x) => x.reps || 0));
+    return { w, reps, why: `Converted from your ${EQUIP[srcEq].name.toLowerCase()} sets (${ww} ${eqWord(srcEq, e.n)} × ${srcReps})${r.learned[eq === 'db' ? srcEq : eq] ? ', using your own ratio' : ''}` };
+  }
   if (!last) return { w: ex.bw ? 0 : null, reps: lo, why: ex.bw ? null : ex.assist ? 'First time: pick enough help to get the reps' : 'First time: pick a starting weight' };
 
   const it = last.item;
@@ -423,10 +531,13 @@ export function prsIn(session, sessions) {
     if (it.bw || it.assist) continue;
     const best = bestE1(it);
     if (!best) continue;
-    const before = historyOf(sessions.filter((s) => s.id !== session.id), it.ex, session.date).map((x) => bestE1(x.item));
+    // Records are per equipment: a barbell set doesn't beat your dumbbell best, or the other way round.
+    const before = historyOf(sessions.filter((s) => s.id !== session.id), it.ex, session.date)
+      .filter((x) => itemEq(x.item) === itemEq(it))
+      .map((x) => bestE1(x.item));
     if (before.length && best > Math.max(...before) + 0.5) {
       const top = (it.log || []).reduce((a, x) => (e1rm(x.w, x.reps, x.rir) > e1rm(a.w, a.reps, a.rir) ? x : a), it.log[0]);
-      out.push({ ex: it.ex, text: `${exName(it.ex)}: ${top.w} × ${top.reps}`, value: Math.round(best) });
+      out.push({ ex: it.ex, eq: it.eq || null, text: `${it.name || exName(it.ex)}: ${top.w} × ${top.reps}`, value: Math.round(best) });
     }
   }
   return out;
@@ -434,8 +545,11 @@ export function prsIn(session, sessions) {
 
 /** Estimated max over time for one exercise: [{ date, v }] oldest first. */
 export function e1Series(sessions, exId) {
+  // Sets done with other equipment are converted to the usual one, so the line stays comparable.
+  const e = equipFor(exId);
+  const r = e ? eqRatios(sessions) : null;
   return historyOf(sessions, exId)
-    .map((h) => ({ date: h.date, v: Math.round(bestE1(h.item)) }))
+    .map((h) => ({ date: h.date, v: Math.round(e ? convertW(bestE1(h.item), itemEq(h.item), e.def, e.n, r) : bestE1(h.item)) }))
     .filter((p) => p.v > 0)
     .reverse();
 }

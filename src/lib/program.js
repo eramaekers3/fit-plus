@@ -400,3 +400,60 @@ export const CARDIO_TYPES = [
   { id: 'walk', name: 'Easy walk', hint: 'Long, easy; counts toward zone 2', hard: false, z2: true },
 ];
 export const cardioName = (id) => (CARDIO_TYPES.find((c) => c.id === id) || { name: id }).name;
+
+/* ---------- Equipment: dumbbell, barbell or cable ----------
+   Most lifts can be done more than one way (Bulgarians with dumbbells at home, a barbell at the gym).
+   Each logged exercise remembers which it was (item.eq), so weights never mix: 35 lb dumbbells and a
+   95 lb bar are both "Bulgarian split squat", but each is tracked on its own and converted between.
+
+   How weights are read:
+     db:    one dumbbell's weight (holding two 35s is 35)
+     bb:    the whole bar, plates and bar together
+     cable: what the stack says
+*/
+export const EQUIP = {
+  db: { name: 'Dumbbell', short: 'DB', plural: 'dumbbells' },
+  bb: { name: 'Barbell', short: 'Barbell', plural: 'the barbell' },
+  cable: { name: 'Cable', short: 'Cable', plural: 'the cable' },
+};
+const BB_FIRST = ['trapbar', 'bench', 'frontsquat', 'hipthrust', 'ssbsquat'];
+const CABLE_FIRST = ['pallof', 'pushdown', 'cablefly', 'cablecrunch', 'hexrow', 'homepallof', 'homepushdown'];
+// Machines and moves where "dumbbell or barbell" doesn't mean anything: no switch.
+const FIXED = ['legpress', 'hamcurl', 'seatedcurl', 'legext', 'machinecrunch', 'calf', 'smithcalf', 'latpulldown', 'homepulldown', 'assistpullup', 'csrow', 'carry'];
+// Done with a single dumbbell (or one handle). Everything else uses a pair.
+const ONE_DB = ['slcalf', 'dbcalf', 'dbrow', 'gobletsquat', 'dbhipthrust', 'hipthrust', 'ohtri', 'slrdl', 'pallof', 'homepallof', 'pushdown', 'homepushdown', 'cablecrunch'];
+
+/** { def, options, n } for an exercise that can switch equipment, else null. n: dumbbells used. */
+export function equipFor(exId) {
+  const ex = EXERCISES[exId];
+  if (!ex || ex.kind === 'jump' || ex.bw || ex.assist || FIXED.includes(exId)) return null;
+  const def = BB_FIRST.includes(exId) ? 'bb' : CABLE_FIRST.includes(exId) ? 'cable' : 'db';
+  return { def, options: ['db', 'bb', 'cable'], n: ONE_DB.includes(exId) ? 1 : 2 };
+}
+/** Which equipment a logged item used (older logs didn't say: the exercise's usual one). */
+export const itemEq = (it) => (it && it.eq) || (equipFor(it && it.ex) || {}).def || null;
+
+/** "Bulgarian split squat" with a barbell → "Barbell Bulgarian split squat"; drops a clashing word. */
+export function eqName(exId, eq) {
+  const ex = EXERCISES[exId];
+  const e = equipFor(exId);
+  if (!ex || !e || !eq || eq === e.def) return ex ? ex.name : exId;
+  const base = ex.name.replace(/\b(one-arm )?(dumbbell|barbell|cable)\s+/i, '').replace(/\s*\((home machine)\)/i, '');
+  const lead = /^Bulgarian/.test(base) ? base : base.charAt(0).toLowerCase() + base.slice(1);
+  return `${EQUIP[eq].name} ${lead}`;
+}
+
+/** The label next to the weight box. */
+export function eqUnit(eq, n) {
+  if (eq === 'db') return n === 2 ? 'lb each' : 'lb';
+  if (eq === 'bb') return 'lb on the bar';
+  if (eq === 'cable') return 'lb stack';
+  return 'lb';
+}
+
+/** Weight steps for each kind of equipment. */
+export const eqInc = (exId, eq) => {
+  const e = equipFor(exId);
+  if (!e || eq === e.def) return (EXERCISES[exId] || {}).inc || 5;
+  return eq === 'cable' ? 10 : 5;
+};
