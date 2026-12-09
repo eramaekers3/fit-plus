@@ -18,7 +18,8 @@ reps and rest from what you logged last time, then adjusts for how you feel toda
 - **Focus** — an optional pick on the body check (Balanced by default): Chest, Back, Shoulders, Arms, Legs
   or Abs. Jumps and the main lift never change. Hypertrophy work led by that area gets one more set; if the
   day doesn't train it at all, one exercise is added at the end (two for arms, as a superset). Sore muscles
-  (2+) get nothing extra, and nothing is added on deloads or the minimum session. Same focus 3 lifts in a row
+  (2+) get nothing extra. Deloads skip the extra sets but still add missing exercises (2 sets); the
+  minimum session gets nothing. Same focus 3 lifts in a row
   → it suggests the area with the fewest sets this week. `FOCUS` in `src/lib/program.js`, `addFocus` in
   `src/lib/engine.js`.
 - **Gym / Home** — a switch on Train. Home swaps in versions for the home gym (dumbbells, the Body-Solid

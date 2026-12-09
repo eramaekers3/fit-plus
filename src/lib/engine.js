@@ -291,13 +291,13 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
  * The focus picked on the body check (see FOCUS in program.js). Jumps and the main lift never change.
  * Hypertrophy work led by the focus area gets one more set (up to 5); a part of the area the day doesn't
  * train gets one exercise added at the end (two added ones are paired as a superset). Soreness wins:
- * a sore (2+) muscle gets nothing extra. Nothing is added on a deload or in the minimum session.
+ * a sore (2+) muscle gets nothing extra. Deloads skip the extra sets but still add missing pieces at
+ * 2 sets; the minimum session gets nothing.
  * Changes `items` and `notes` in place.
  */
 function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload, minimal, home, swaps, nextW }) {
   if (!focus) return;
   const name = focus.name.toLowerCase();
-  if (deload) return notes.push({ kind: 'focus', text: `${focus.name} focus: nothing extra on a deload week.` });
   if (minimal) return notes.push({ kind: 'focus', text: `${focus.name} focus: left out of the minimum session.` });
 
   const lead = (it) => (EXERCISES[it.ex] || { muscles: [] }).muscles[0];
@@ -311,6 +311,7 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
       continue;
     }
     if (hits.length) {
+      if (deload) continue; // deloads keep their sets; only missing pieces get added (at deload volume)
       for (const it of hits) {
         if (s(lead(it)) >= 2) {
           soreSkip = true;
@@ -340,8 +341,8 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
     const ex = EXERCISES[exId];
     const [lo, hi] = FOCUS_REPS[exId] || [8, 12];
     const eq = pickEq(exId, { sessions, date, home });
-    const target = targetFor({ exId, kind: 'acc', lo, hi, date, deload: false, sessions, override: nextW[exId], eq });
-    const why = [`Added for your ${name} focus`];
+    const target = targetFor({ exId, kind: 'acc', lo, hi, date, deload, sessions, override: nextW[exId], eq });
+    const why = [`Added for your ${name} focus${deload ? ' (deload: 2 sets)' : ''}`];
     if (target.why) why.unshift(target.why);
     items.push({
       key: `${n + j}-${exId}`,
@@ -350,7 +351,7 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
       name: eqName(exId, eq),
       eq,
       kind: 'acc',
-      sets: 3,
+      sets: deload ? 2 : 3,
       lo,
       hi,
       reps: target.reps,
@@ -382,6 +383,7 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
   if (boosted.length) bits.push(`one more set on ${boosted.length === 1 ? boosted[0].toLowerCase() : `${boosted.length} exercises`}`);
   if (added.length) bits.push(`${added.map((id) => exName(id).toLowerCase()).join(' and ')} added at the end`);
   let text = `${focus.name} focus: ${bits.length ? bits.join(', ') : 'nothing extra today'}.`;
+  if (deload) text += ' Deload week, so no extra sets on the rest.';
   if (soreSkip) text += ' Sore muscles there don’t get extra work.';
   notes.push({ kind: 'focus', text });
 }
