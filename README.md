@@ -17,11 +17,12 @@ reps and rest from what you logged last time, then adjusts for how you feel toda
   per week, vertical jump tests, back ratings and what came before flare-ups, records, history.
 - **Focus** — an optional pick on the body check (Balanced by default): Chest, Back, Shoulders, Arms, Legs
   or Abs. Jumps and the main lift never change. Hypertrophy work led by that area gets one more set; if the
-  day doesn't train it at all, one exercise is added at the end (two for arms, as a superset). Sore muscles
-  (2+) get nothing extra. Deloads skip the extra sets but still add missing exercises (2 sets); the
-  minimum session gets nothing. Same focus 3 lifts in a row
-  → it suggests the area with the fewest sets this week. `FOCUS` in `src/lib/program.js`, `addFocus` in
-  `src/lib/engine.js`.
+  day doesn't train it, a focus exercise takes the place of one of the day's other accessories (same spot,
+  superset and sets), so the workout doesn't get longer. Abs, the main slot and other focus work are never
+  replaced; it picks the accessory whose muscle the day already trains most elsewhere. Sore muscles (2+)
+  get nothing extra; deloads skip the extra sets but still swap; the minimum session gets nothing. Same
+  focus 3 lifts in a row → it suggests the area with the fewest sets this week. `FOCUS` in
+  `src/lib/program.js`, `addFocus` in `src/lib/engine.js`.
 - **Gym / Home** — a switch on Train. Home swaps in versions for the home gym (dumbbells, the Body-Solid
   cable machine, bench, plyo box, stability ball): dumbbell bench, goblet squats, dumbbell RDLs, ball
   hamstring curls, and forward/sideways jumps instead of box or max-height jumps (low ceiling). Home machine

@@ -290,11 +290,13 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
 /**
  * The focus picked on the body check (see FOCUS in program.js). Jumps and the main lift never change.
  * Hypertrophy work led by the focus area gets one more set (up to 5); a part of the area the day doesn't
- * train gets one exercise added at the end (two added ones are paired as a superset). Soreness wins:
- * a sore (2+) muscle gets nothing extra. Deloads skip the extra sets but still add missing pieces at
- * 2 sets; the minimum session gets nothing.
+ * train gets an exercise in place of one of the day's other accessories (see below). Soreness wins:
+ * a sore (2+) muscle gets nothing extra. Deloads skip the extra sets but still swap in missing pieces;
+ * the minimum session gets nothing.
  * Changes `items` and `notes` in place.
  */
+const ABS = ['legraise', 'machinecrunch', 'abroll', 'cablecrunch', 'revcrunch'];
+
 function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload, minimal, home, swaps, nextW }) {
   if (!focus) return;
   const name = focus.name.toLowerCase();
@@ -333,25 +335,42 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
     if (pick) added.push(pick);
   }
 
-  // Added exercises go at the end; their key's index is past the day's slots.
+  // Each pick takes the place of one of the day's other accessories (same spot, superset, rest and
+  // sets), so the workout doesn't get longer. Never replaced: jumps, main lifts, the main slot's
+  // stand-in, abs, other focus work. First choice is the one whose muscle the day already trains most
+  // elsewhere (a second back exercise before the only shoulder one), latest in the day on a tie.
+  // Only if nothing can go does the pick get added at the end.
+  const focusMuscles = focus.parts.flatMap((p) => p.m);
+  const trains = (it, m) => it.kind !== 'jump' && !!EXERCISES[it.ex] && EXERCISES[it.ex].muscles.includes(m);
+  const taken = new Set();
+  const victimFor = () => {
+    const pool = items
+      .map((it, i) => ({ it, i }))
+      .filter(({ it, i }) => it.kind === 'acc' && !taken.has(i) && !it.focus && !ABS.includes(it.ex) && !(DAYS[day].slots[i] || {}).main && !focusMuscles.includes(lead(it)))
+      .map(({ it, i }) => ({ i, extra: items.filter((o, j) => j !== i && trains(o, lead(it))).length }))
+      .sort((x, y) => y.extra - x.extra || y.i - x.i);
+    return pool.length ? pool[0].i : null;
+  };
+  const replaced = [];
+  const appended = [];
   const n = DAYS[day].slots.length;
-  const used = items.map((it) => it.ss).filter(Boolean).map((l) => l.charCodeAt(0));
-  const letter = added.length > 1 ? String.fromCharCode(used.length ? Math.max(...used) + 1 : 65) : null;
-  added.forEach((exId, j) => {
+  added.forEach((exId) => {
     const ex = EXERCISES[exId];
     const [lo, hi] = FOCUS_REPS[exId] || [8, 12];
     const eq = pickEq(exId, { sessions, date, home });
     const target = targetFor({ exId, kind: 'acc', lo, hi, date, deload, sessions, override: nextW[exId], eq });
-    const why = [`Added for your ${name} focus${deload ? ' (deload: 2 sets)' : ''}`];
+    const at = victimFor();
+    const old = at == null ? null : items[at];
+    const why = [old ? `Replaces ${old.name.toLowerCase()} for your ${name} focus` : `Added for your ${name} focus`];
     if (target.why) why.unshift(target.why);
-    items.push({
-      key: `${n + j}-${exId}`,
-      slot: null,
+    const item = {
+      key: `${at == null ? n + appended.length : at}-${exId}`,
+      slot: old ? old.slot : null,
       ex: exId,
       name: eqName(exId, eq),
       eq,
       kind: 'acc',
-      sets: deload ? 2 : 3,
+      sets: old ? old.sets : deload ? 2 : 3,
       lo,
       hi,
       reps: target.reps,
@@ -360,8 +379,8 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
       tWhy: target.why || null,
       mult: 1,
       rir: 1,
-      rest: lo >= 10 ? 60 : 90,
-      ss: letter,
+      rest: old ? old.rest : lo >= 10 ? 60 : 90,
+      ss: old ? old.ss : null,
       perSide: !!ex.perSide,
       measure: 'Height',
       jumpW: false,
@@ -374,14 +393,29 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
       lastBest: target.lastBest,
       skipped: null,
       focus: true,
+      swappedFrom: old ? old.ex : null,
       why,
       log: [],
-    });
+    };
+    if (old) {
+      taken.add(at);
+      items[at] = item;
+      replaced.push(`${exName(exId).toLowerCase()} in for ${old.name.toLowerCase()}`);
+    } else {
+      items.push(item);
+      appended.push(exId);
+    }
   });
+  if (appended.length > 1) {
+    const used = items.map((it) => it.ss).filter(Boolean).map((l) => l.charCodeAt(0));
+    const letter = String.fromCharCode(used.length ? Math.max(...used) + 1 : 65);
+    items.forEach((it) => appended.includes(it.ex) && it.focus && !it.swappedFrom && (it.ss = letter));
+  }
 
   const bits = [];
   if (boosted.length) bits.push(`one more set on ${boosted.length === 1 ? boosted[0].toLowerCase() : `${boosted.length} exercises`}`);
-  if (added.length) bits.push(`${added.map((id) => exName(id).toLowerCase()).join(' and ')} added at the end`);
+  if (replaced.length) bits.push(replaced.join(', '));
+  if (appended.length) bits.push(`${appended.map((id) => exName(id).toLowerCase()).join(' and ')} added at the end`);
   let text = `${focus.name} focus: ${bits.length ? bits.join(', ') : 'nothing extra today'}.`;
   if (deload) text += ' Deload week, so no extra sets on the rest.';
   if (soreSkip) text += ' Sore muscles there don’t get extra work.';
