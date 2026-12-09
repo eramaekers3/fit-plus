@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { put, patch, remove, useSettings, saveSettings } from '../store.js';
 import { useSessions, useCardio, useOpenSession } from '../lib/data.js';
-import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions, focusNudge } from '../lib/engine.js';
+import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions, focusNudge, addedItem } from '../lib/engine.js';
 import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions, EQUIP, eqUnit, equipFor, itemEq, FOCUS, focusOf } from '../lib/program.js';
 import { todayISO, addDays, fmt } from '../lib/dates.js';
 import { newId } from '../lib/ids.js';
@@ -279,6 +279,17 @@ function Workout({ session }) {
   };
 
   const updItem = (key, fn) => patch(session.id, { items: (session.items || []).map((it) => (it.key === key ? fn(it) : it)) });
+  const [adding, setAdding] = useState(false);
+  const removeItem = (it) => {
+    const n = (it.log || []).length;
+    if (n && !window.confirm(`Remove ${it.name} and the ${n} set${n > 1 ? 's' : ''} you logged?`)) return;
+    // A superset partner left on its own isn't a superset any more.
+    const rest = (session.items || []).filter((x) => x.key !== it.key);
+    const items = rest.map((x) => (it.ss && x.ss === it.ss && rest.filter((y) => y.ss === it.ss).length === 1 ? { ...x, ss: null } : x));
+    patch(session.id, { items });
+    haptic('tick');
+    toast(`Removed ${it.name}`);
+  };
 
   // Exercises start folded. The one you're on (both halves of a superset, and anything you've
   // started but not finished) opens by itself; tap any header to open or fold it yourself.
@@ -362,10 +373,14 @@ function Workout({ session }) {
           it={it}
           session={session}
           updItem={updItem}
+          onRemove={() => removeItem(it)}
           open={isOpen(it.key)}
           onToggle={() => { setOpened((o) => ({ ...o, [it.key]: !isOpen(it.key) })); haptic('tick'); }}
         />
       ))}
+
+      <button className="btn ghost wide add-ex-btn" onClick={() => setAdding(true)}><Icon name="plus" size={16} /> Add exercise</button>
+      {adding && <AddSheet session={session} onClose={() => setAdding(false)} />}
 
       <button className="btn wide big-btn" onClick={() => setFinishing(true)}>
         {doneSets >= totalSets ? 'Finish workout' : `Finish early (${doneSets}/${totalSets} sets)`}
@@ -394,7 +409,7 @@ function nextUp(session, it, setIdx) {
   return after ? `${after.name} · set ${(after.log || []).length + 1} of ${after.sets}` : '';
 }
 
-function ExerciseCard({ it, session, updItem, open: isOpen, onToggle }) {
+function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }) {
   const s = useSettings();
   const sessions = useSessions();
   const log = it.log || [];
@@ -451,6 +466,7 @@ function ExerciseCard({ it, session, updItem, open: isOpen, onToggle }) {
         <div className="btn-row">
           <button className="mini" onClick={() => updItem(it.key, (x) => ({ ...x, skipped: null }))}>Do it anyway</button>
           <button className="mini" onClick={() => setSwapping(true)}><Icon name="swap" size={14} /> Swap it</button>
+          <button className="mini danger-mini" onClick={onRemove}><Icon name="trash" size={14} /> Remove</button>
         </div>
         {swapSheet}
       </section>
@@ -484,11 +500,9 @@ function ExerciseCard({ it, session, updItem, open: isOpen, onToggle }) {
           {it.ss && <span className="ss-tag">{it.ss}</span>}
           <h3 className="ex-name">{it.name}</h3>
         </div>
-        <span className="ex-side" onClick={(e) => e.stopPropagation()}>
+        <span className="ex-side">
           <span className="meta">{doneAll ? 'Done ✓' : `rest ${Math.floor(it.rest / 60)}:${String(it.rest % 60).padStart(2, '0')}`}</span>
-          {!doneAll && (
-            <button className="mini swap-btn" aria-label={`Swap ${it.name}`} onClick={() => setSwapping(true)}><Icon name="swap" size={14} /> Swap</button>
-          )}
+          <span className="fold-chev"><Icon name="down" size={16} /></span>
         </span>
       </div>
       <p className="ex-rx">
@@ -584,9 +598,15 @@ function ExerciseCard({ it, session, updItem, open: isOpen, onToggle }) {
           </li>
         )}
       </ol>
-      {doneAll && (
-        <button className="link-btn" onClick={() => updItem(it.key, (x) => ({ ...x, sets: x.sets + 1 }))}>+ Add a set</button>
-      )}
+      <div className="ex-actions">
+        {doneAll && (
+          <button className="mini" onClick={() => updItem(it.key, (x) => ({ ...x, sets: x.sets + 1 }))}><Icon name="plus" size={14} /> Add a set</button>
+        )}
+        {!doneAll && (
+          <button className="mini" aria-label={`Swap ${it.name}`} onClick={() => setSwapping(true)}><Icon name="swap" size={14} /> Swap</button>
+        )}
+        <button className="mini danger-mini" aria-label={`Remove ${it.name}`} onClick={onRemove}><Icon name="trash" size={14} /> Remove</button>
+      </div>
       {swapSheet}
     </section>
   );
@@ -594,6 +614,63 @@ function ExerciseCard({ it, session, updItem, open: isOpen, onToggle }) {
 
 /** How many dumbbells an item uses (for "lb each"). */
 const eqN = (it) => (equipFor(it.ex) || { n: 1 }).n;
+
+/* ---------- Adding an exercise mid-workout ---------- */
+
+function AddSheet({ session, onClose }) {
+  const s = useSettings();
+  const sessions = useSessions();
+  const home = !!session.home;
+  const [muscle, setMuscle] = useState(null); // null: lifts for any muscle; 'jump': jumps
+  const inToday = new Set((session.items || []).map((x) => x.ex));
+  const options = useMemo(() => {
+    const here = Object.entries(EXERCISES).filter(([, ex]) => (home ? !ex.gym : !ex.homeOnly));
+    const list = muscle === 'jump'
+      ? here.filter(([, ex]) => ex.kind === 'jump')
+      : here.filter(([, ex]) => ex.kind !== 'jump' && (!muscle || ex.muscles.includes(muscle)))
+          .sort(([, a], [, b]) => (muscle ? (b.muscles[0] === muscle) - (a.muscles[0] === muscle) : 0));
+    return list.map(([id]) => id).sort((a, b) => inToday.has(a) - inToday.has(b));
+  }, [home, muscle, session.items]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = (id) => {
+    const it = addedItem(id, { session, sessions, settings: s });
+    patch(session.id, { items: [...(session.items || []), it] });
+    haptic('tick');
+    toast(`Added ${exName(id)}`);
+    onClose();
+  };
+
+  return (
+    <Sheet title="Add exercise" onClose={onClose}>
+      <p className="sheet-sub muted small">Goes at the end of today’s workout{home ? ', from what’s at home' : ''}.</p>
+      <div className="chips swap-muscles">
+        <button className="chip" aria-pressed={!muscle} onClick={() => setMuscle(null)}>Any</button>
+        {MUSCLES.filter((m) => m.id !== 'lowback').map((m) => (
+          <button key={m.id} className="chip" aria-pressed={muscle === m.id} onClick={() => setMuscle(m.id)}>{m.name}</button>
+        ))}
+        <button className="chip" aria-pressed={muscle === 'jump'} onClick={() => setMuscle('jump')}>Jumps</button>
+      </div>
+      <ul className="rows swap-list">
+        {options.length === 0 && <li className="row muted">Nothing {home ? 'at home ' : ''}for that yet.</li>}
+        {options.map((id) => {
+          const ex = EXERCISES[id];
+          return (
+            <li key={id} className="row">
+              <button className="task-open row-title swap-opt" onClick={() => pick(id)}>
+                <b>{ex.name}</b>
+                <span className="muted small">
+                  {ex.muscles.map(muscleName).join(', ')}
+                  {inToday.has(id) ? ' · already in today’s workout' : ''}
+                </span>
+              </button>
+              <Icon name="plus" size={16} />
+            </li>
+          );
+        })}
+      </ul>
+    </Sheet>
+  );
+}
 
 /* ---------- Swapping an exercise mid-workout ---------- */
 

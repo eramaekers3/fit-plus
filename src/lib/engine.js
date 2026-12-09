@@ -442,6 +442,57 @@ export function focusNudge(sessions, date) {
 }
 
 /**
+ * A new exercise added to a running workout (from Add exercise). Jumps get 3 × 3; anything else is
+ * hypertrophy work, 3 sets (2 on a deload) in its usual range. Goes after everything else; its key's
+ * index is past the day's slots, so swaps treat it as having no program slot.
+ */
+export function addedItem(exId, { session, sessions, settings = {} }) {
+  const ex = EXERCISES[exId];
+  const deload = !!session.deload;
+  const items = session.items || [];
+  const slots = (DAYS[session.day] || { slots: [] }).slots.length;
+  const idx = Math.max(slots, ...items.map((x) => (Number(String(x.key).split('-')[0]) || 0) + 1));
+  const jump = ex.kind === 'jump';
+  const [lo, hi] = jump ? [3, 3] : FOCUS_REPS[exId] || (ex.kind === 'main' ? [6, 8] : [8, 12]);
+  const kind = jump ? 'jump' : 'acc';
+  const eq = pickEq(exId, { sessions, date: session.date, home: !!session.home });
+  const target = targetFor({ exId, kind, lo, hi, date: session.date, deload, sessions, override: (settings.nextWeights || {})[exId], eq });
+  return {
+    key: `${idx}-${exId}`,
+    slot: null,
+    ex: exId,
+    name: eqName(exId, eq),
+    eq,
+    kind,
+    sets: deload ? 2 : 3,
+    lo,
+    hi,
+    reps: kind === 'acc' ? target.reps : lo,
+    w: target.w,
+    base: target.w,
+    tWhy: target.why || null,
+    mult: 1,
+    rir: jump ? null : 1,
+    rest: jump ? 90 : lo >= 10 ? 60 : 90,
+    ss: null,
+    perSide: !!ex.perSide,
+    measure: ex.measure || 'Height',
+    jumpW: !!ex.jumpW,
+    noMeasure: !!ex.noMeasure,
+    unit: ex.unit || 'reps',
+    inc: eqInc(exId, eq),
+    bw: !!ex.bw,
+    assist: !!ex.assist,
+    cue: ex.cue,
+    lastBest: target.lastBest,
+    skipped: null,
+    added: true,
+    why: [target.why, 'Added by you'].filter(Boolean),
+    log: [],
+  };
+}
+
+/**
  * Swaps one exercise in a running workout for another (picked from swapOptions). Keeps the slot's
  * place, rest and superset; sets and reps follow the new exercise's job: a main lift in the main slot
  * keeps the week's scheme, anything else there becomes 3 × 6–8, and jumps keep their sets.

@@ -1540,6 +1540,10 @@ p.banner { margin: 0; }
 /* ---------- Swapping an exercise mid-workout ---------- */
 .ex-side { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 .swap-btn { padding: 4px 8px; }
+.fold-chev { display: inline-flex; color: var(--dim); transform: rotate(180deg); }
+.ex-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ex-actions .danger-mini { margin-left: auto; }
+.add-ex-btn { margin-bottom: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .swap-back { margin: 0 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .swap-muscles { margin-bottom: 12px; }
 .swap-list { margin-top: 4px; }
