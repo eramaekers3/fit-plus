@@ -7,7 +7,7 @@
 //   weekSummary   lifts done, zone 2 minutes, hard sessions, sets per muscle
 //   e1rm, prsIn   estimated max and personal records
 
-import { EXERCISES, HOME, DAYS, dayIds, PHASES, MUSCLES, LEG_MUSCLES, muscleName, exName, CARDIO_TYPES, EQUIP, equipFor, itemEq, eqName, eqInc } from './program.js';
+import { EXERCISES, HOME, DAYS, dayIds, PHASES, MUSCLES, LEG_MUSCLES, muscleName, exName, CARDIO_TYPES, EQUIP, equipFor, itemEq, eqName, eqInc, FOCUS, focusOf, FOCUS_REPS } from './program.js';
 import { parse, addDays, weekStart } from './dates.js';
 
 /* ---------- Small helpers ---------- */
@@ -128,7 +128,7 @@ const eqWord = (eq, n) => (eq === 'db' ? (n === 2 ? 'lb dumbbells' : 'lb dumbbel
  *   date:     'YYYY-MM-DD'
  *   sessions: every session record
  *   settings: app settings (programStart, swaps, nextWeights)
- *   check:    { sore: { muscleId: 0-3 }, bball: bool, sleep: hours|null }
+ *   check:    { sore: { muscleId: 0-3 }, bball: bool, sleep: hours|null, focus: FOCUS id|null }
  *   minimal:  true for the short version (jumps + main lift)
  *   home:     true for the at-home version (home gym equipment; see HOME in program.js)
  *
@@ -282,7 +282,127 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
     };
   });
 
+  addFocus({ focus: focusOf(check.focus), items, notes, day, date, sessions, s, lowback, deload, minimal, home, swaps, nextW });
+
   return { week: wk.week, block: wk.block, phase, deload, items, notes };
+}
+
+/**
+ * The focus picked on the body check (see FOCUS in program.js). Jumps and the main lift never change.
+ * Hypertrophy work led by the focus area gets one more set (up to 5); a part of the area the day doesn't
+ * train gets one exercise added at the end (two added ones are paired as a superset). Soreness wins:
+ * a sore (2+) muscle gets nothing extra. Nothing is added on a deload or in the minimum session.
+ * Changes `items` and `notes` in place.
+ */
+function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload, minimal, home, swaps, nextW }) {
+  if (!focus) return;
+  const name = focus.name.toLowerCase();
+  if (deload) return notes.push({ kind: 'focus', text: `${focus.name} focus: nothing extra on a deload week.` });
+  if (minimal) return notes.push({ kind: 'focus', text: `${focus.name} focus: left out of the minimum session.` });
+
+  const lead = (it) => (EXERCISES[it.ex] || { muscles: [] }).muscles[0];
+  const boosted = [];
+  const added = [];
+  let soreSkip = false;
+  for (const part of focus.parts) {
+    const hits = items.filter((it) => it.kind === 'acc' && !it.skipped && part.m.includes(lead(it)));
+    if (part.m.some((m) => s(m) >= 2) && !hits.some((it) => s(lead(it)) < 2)) {
+      soreSkip = true;
+      continue;
+    }
+    if (hits.length) {
+      for (const it of hits) {
+        if (s(lead(it)) >= 2) {
+          soreSkip = true;
+          continue;
+        }
+        it.sets = Math.min(5, it.sets + 1);
+        it.why.push(`Focus: one more set for ${name}`);
+        boosted.push(it.name);
+      }
+      continue;
+    }
+    const have = new Set(items.map((it) => it.ex));
+    const pick = part.pick
+      .map((id) => (home ? id : swaps[id] || id))
+      .find((id) => {
+        const ex = EXERCISES[id];
+        return ex && !have.has(id) && !added.includes(id) && (home ? !ex.gym : !ex.homeOnly) && !(lowback >= 2 && ex.lowBack);
+      });
+    if (pick) added.push(pick);
+  }
+
+  // Added exercises go at the end; their key's index is past the day's slots.
+  const n = DAYS[day].slots.length;
+  const used = items.map((it) => it.ss).filter(Boolean).map((l) => l.charCodeAt(0));
+  const letter = added.length > 1 ? String.fromCharCode(used.length ? Math.max(...used) + 1 : 65) : null;
+  added.forEach((exId, j) => {
+    const ex = EXERCISES[exId];
+    const [lo, hi] = FOCUS_REPS[exId] || [8, 12];
+    const eq = pickEq(exId, { sessions, date, home });
+    const target = targetFor({ exId, kind: 'acc', lo, hi, date, deload: false, sessions, override: nextW[exId], eq });
+    const why = [`Added for your ${name} focus`];
+    if (target.why) why.unshift(target.why);
+    items.push({
+      key: `${n + j}-${exId}`,
+      slot: null,
+      ex: exId,
+      name: eqName(exId, eq),
+      eq,
+      kind: 'acc',
+      sets: 3,
+      lo,
+      hi,
+      reps: target.reps,
+      w: target.w,
+      base: target.w,
+      tWhy: target.why || null,
+      mult: 1,
+      rir: 1,
+      rest: lo >= 10 ? 60 : 90,
+      ss: letter,
+      perSide: !!ex.perSide,
+      measure: 'Height',
+      jumpW: false,
+      noMeasure: false,
+      unit: ex.unit || 'reps',
+      inc: eqInc(exId, eq),
+      bw: !!ex.bw,
+      assist: !!ex.assist,
+      cue: ex.cue,
+      lastBest: target.lastBest,
+      skipped: null,
+      focus: true,
+      why,
+      log: [],
+    });
+  });
+
+  const bits = [];
+  if (boosted.length) bits.push(`one more set on ${boosted.length === 1 ? boosted[0].toLowerCase() : `${boosted.length} exercises`}`);
+  if (added.length) bits.push(`${added.map((id) => exName(id).toLowerCase()).join(' and ')} added at the end`);
+  let text = `${focus.name} focus: ${bits.length ? bits.join(', ') : 'nothing extra today'}.`;
+  if (soreSkip) text += ' Sore muscles there don’t get extra work.';
+  notes.push({ kind: 'focus', text });
+}
+
+/**
+ * The same focus on your last 3 lifts: { streak, suggest } where suggest is the focus area you've done
+ * the fewest sets for over the last week. Null otherwise.
+ */
+export function focusNudge(sessions, date) {
+  const recent = done(sessions).filter((x) => x.date <= date).sort(byDateDesc).slice(0, 3);
+  if (recent.length < 3) return null;
+  const f = recent[0].check && recent[0].check.focus;
+  if (!f || !recent.every((x) => x.check && x.check.focus === f)) return null;
+  const per = setsPerMuscle(done(sessions).filter((x) => x.date >= addDays(date, -7) && x.date <= date));
+  const least = FOCUS.filter((x) => x.id !== f)
+    .map((x) => {
+      const ms = x.parts.flatMap((p) => p.m);
+      return { id: x.id, v: ms.reduce((t, m) => t + (per[m] || 0), 0) / ms.length };
+    })
+    .sort((a, b) => a.v - b.v)[0];
+  return { streak: f, suggest: least.id };
 }
 
 /**

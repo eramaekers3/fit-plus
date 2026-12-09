@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { put, patch, remove, useSettings, saveSettings } from '../store.js';
 import { useSessions, useCardio, useOpenSession } from '../lib/data.js';
-import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions } from '../lib/engine.js';
-import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions, EQUIP, eqUnit, equipFor, itemEq } from '../lib/program.js';
+import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions, focusNudge } from '../lib/engine.js';
+import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions, EQUIP, eqUnit, equipFor, itemEq, FOCUS, focusOf } from '../lib/program.js';
 import { todayISO, addDays, fmt } from '../lib/dates.js';
 import { newId } from '../lib/ids.js';
 import { startRest, stopRest } from '../lib/rest.js';
@@ -138,6 +138,8 @@ function BodyCheck({ session }) {
     () => prescribe({ day: session.day, date: session.date, sessions, settings: s, check, minimal: session.minimal, home: !!session.home }),
     [session.day, session.date, session.minimal, session.home, sessions, s, check]
   );
+  const nudge = useMemo(() => focusNudge(sessions, session.date), [sessions, session.date]);
+  const focus = check.focus || null;
   const changed = plan.items.filter((it) => it.why.some((w) => !w.startsWith('+') && !w.startsWith('Same') && !w.startsWith('New') && !w.startsWith('Weight set') && !w.startsWith('First') && !w.startsWith('Missed')) || it.skipped);
 
   const go = () => {
@@ -181,6 +183,25 @@ function BodyCheck({ session }) {
             );
           })}
         </div>
+      </section>
+
+      <section className="card">
+        <div className="card-head"><h2>Focus</h2><span className="meta">optional</span></div>
+        <div className="chips focus-chips">
+          <button className="chip" aria-pressed={!focus} onClick={() => { set({ focus: null }); haptic('tick'); }}>Balanced</button>
+          {FOCUS.map((f) => (
+            <button key={f.id} className="chip" aria-pressed={focus === f.id} onClick={() => { set({ focus: focus === f.id ? null : f.id }); haptic('tick'); }}>
+              {f.name}
+            </button>
+          ))}
+        </div>
+        <p className="muted small focus-hint">Jumps and the main lift stay the same. Extra sets go to that area’s hypertrophy work.</p>
+        {nudge && focus !== nudge.suggest && (
+          <p className="adj-note k-focus">
+            {focusOf(nudge.streak).name} was your focus the last 3 lifts. {focusOf(nudge.suggest).name} has had the least work this week.
+            <button className="mini sun" onClick={() => { set({ focus: nudge.suggest }); haptic('tick'); }}>Try it</button>
+          </p>
+        )}
       </section>
 
       <section className="card">
@@ -783,8 +804,9 @@ export function SessionSheet({ id, sessions, onClose }) {
         {s.week != null ? `Week ${s.week}${s.deload ? ' (deload)' : ''} · ` : ''}{DAYS[s.day].name}
         {s.backPain != null ? ` · back ${s.backPain}/10${s.trigger ? ` after ${exName(s.trigger)}` : ''}` : ''}
       </p>
-      {sore.length > 0 && (
+      {(sore.length > 0 || focusOf(s.check && s.check.focus)) && (
         <div className="chips" style={{ marginBottom: 10 }}>
+          {focusOf(s.check && s.check.focus) && <span className="chip focus-mini">{focusOf(s.check.focus).name} focus</span>}
           {sore.map(([m, v]) => <span key={m} className={`chip sore-mini s${v}`}>{MUSCLES.find((x) => x.id === m)?.name} {v}</span>)}
         </div>
       )}

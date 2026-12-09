@@ -140,6 +140,27 @@ export function swapOptions(exId, { muscles, home = false } = {}) {
     .map((o) => o.id);
 }
 
+/* ---------- Focus (picked on the body check) ----------
+   An optional area to lean into today. It never touches jumps or the main lift: hypertrophy work led by
+   that area gets one more set, and a part of the area the day doesn't train at all gets one exercise
+   added at the end (first one in `pick` that's allowed here and not already in the day).
+   parts: each part is matched on an exercise's first (lead) muscle.
+*/
+export const FOCUS = [
+  { id: 'chest', name: 'Chest', parts: [{ m: ['chest'], pick: ['inclinedb', 'dbfly', 'cablefly', 'pushup'] }] },
+  { id: 'back', name: 'Back', parts: [{ m: ['back'], pick: ['latpulldown', 'homepulldown', 'hexrow', 'dbrow', 'inclinerow', 'trxrow'] }] },
+  { id: 'shoulders', name: 'Shoulders', parts: [{ m: ['shoulders'], pick: ['lateral', 'rearfly', 'dbpress'] }] },
+  { id: 'arms', name: 'Arms', parts: [{ m: ['biceps'], pick: ['curl', 'hammercurl'] }, { m: ['triceps'], pick: ['pushdown', 'homepushdown', 'ohtri'] }] },
+  { id: 'legs', name: 'Legs', parts: [{ m: ['quads', 'hamstrings', 'glutes', 'calves'], pick: ['legpress', 'gobletsquat', 'hamcurl', 'ballcurl', 'splitsquat', 'legext'] }] },
+  { id: 'core', name: 'Abs', parts: [{ m: ['core'], pick: ['legraise', 'machinecrunch', 'abroll', 'cablecrunch', 'revcrunch'] }] },
+];
+export const focusOf = (id) => FOCUS.find((f) => f.id === id) || null;
+/** Rep ranges for exercises added by a focus (anything not listed: 8–12). */
+export const FOCUS_REPS = {
+  lateral: [12, 20], rearfly: [12, 20], curl: [10, 15], hammercurl: [10, 15], pushdown: [10, 15], homepushdown: [10, 15], ohtri: [10, 15],
+  legraise: [10, 15], machinecrunch: [10, 15], cablecrunch: [10, 15], revcrunch: [10, 15], legpress: [10, 15], legext: [10, 15], dbfly: [10, 15], cablefly: [10, 15], pushup: [10, 15],
+};
+
 /** Swaps you can pick in Plan for each exercise in the program. */
 export const ALTERNATIVES = {
   pullup: ['assistpullup', 'latpulldown'],

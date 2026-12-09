@@ -1144,6 +1144,11 @@ p.banner { margin: 0; }
 .adj-note.k-sleep { border-color: var(--lilac); }
 .adj-note.k-bball, .adj-note.k-sore { border-color: #ff9f4a; }
 .adj-note.k-week { border-color: var(--sky); }
+.adj-note.k-focus { border-color: var(--sun); }
+.focus-chips .chip { padding: 6px 12px; }
+.focus-hint { margin: 10px 0 0; }
+.focus-hint + .adj-note { margin-top: 12px; }
+.chip.focus-mini { border-color: var(--sun); color: var(--sun); }
 .adj-row .row-title { display: flex; flex-direction: column; gap: 2px; }
 
 /* The live workout */
