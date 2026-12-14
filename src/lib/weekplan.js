@@ -137,7 +137,8 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
   const liftDates = new Set(lifts.map((s) => s.date));
   const liftOn = new Map(lifts.map((s) => [s.date, s.day]));
   const prevWeekDay = (done(sessions).find((s) => s.date === addDays(ws, -1)) || {}).day;
-  const openToday = sessions.some((s) => s.status !== 'done' && s.date === today);
+  const openSession = sessions.find((s) => s.status !== 'done' && s.date === today);
+  const openToday = !!openSession;
   const weekCardio = cardio.filter((c) => c.date >= ws && c.date <= dates[6]);
   const z2Done = weekCardio.filter((c) => c.type === 'zone2' || c.type === 'walk').reduce((t, c) => t + (Number(c.min) || 0), 0);
   const hardDone = weekCardio.some((c) => c.type === 'bball' || c.type === 'intervals');
@@ -165,7 +166,9 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
 
   /* ---- Lifts ---- */
   const ids = dayIds(settings);
-  const remaining = ids.filter((id) => !doneIds.has(id)).slice(0, Math.max(0, ids.length - lifts.length));
+  let remaining = ids.filter((id) => !doneIds.has(id)).slice(0, Math.max(0, ids.length - lifts.length));
+  // A workout already started today (say Day 2 picked out of order) goes first, so today shows the right day.
+  if (openSession && remaining.includes(openSession.day)) remaining = [openSession.day, ...remaining.filter((id) => id !== openSession.day)];
   const candidates = dates.filter((d) => {
     if (d < today || liftDates.has(d)) return false;
     if (d === today && openToday) return true;

@@ -3,7 +3,7 @@ import { useSettings, saveSettings, get, put } from '../store.js';
 import { idFor } from '../lib/ids.js';
 import { useSessions, useCardio, useFood, useWeighs, useVerts, useOpenSession, useProteinTarget, logProtein } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, weekSummary, weightTrend, avg7 } from '../lib/engine.js';
-import { DAYS, dayLabel } from '../lib/program.js';
+import { DAYS, dayIds, dayLabel } from '../lib/program.js';
 import { todayISO, addDays, fmt, weekStart, minToLabel, nowMin } from '../lib/dates.js';
 import { useBusyDays } from '../lib/calendar.js';
 import { planWeek } from '../lib/weekplan.js';
@@ -96,7 +96,11 @@ function WorkoutCard() {
   const today = todayISO();
   const nd = useMemo(() => nextDay(sessions, today, s), [sessions, today, s]);
   const todays = sessions.find((x) => x.date === today && x.status === 'done');
-  const preview = useMemo(() => (nd.next ? prescribe({ day: nd.next, date: today, sessions, settings: s, home: s.where === 'home' }) : null), [nd.next, today, sessions, s]);
+  // Any lift day not done yet this week can be picked; the next one in order is the default.
+  const left = nd.next ? dayIds(s).filter((d) => !nd.doneThisWeek.has(d)) : [];
+  const [pick, setPick] = useState(null);
+  const day = pick && left.includes(pick) ? pick : nd.next;
+  const preview = useMemo(() => (day ? prescribe({ day, date: today, sessions, settings: s, home: s.where === 'home' }) : null), [day, today, sessions, s]);
 
   if (open) {
     const sets = (open.items || []).reduce((t, it) => t + (it.log || []).length, 0);
@@ -130,18 +134,25 @@ function WorkoutCard() {
       </section>
     );
   }
-  const main = preview.items.find((it) => it.kind === 'main') || preview.items.find((it, i) => DAYS[nd.next].slots[i].main) || preview.items[1];
+  const main = preview.items.find((it) => it.kind === 'main') || preview.items.find((it, i) => DAYS[day].slots[i].main) || preview.items[1];
   return (
     <section className="card workout-card">
       <div className="card-head">
         <h2>Up next</h2>
         <span className="meta">{nd.count}/{nd.total} this week</span>
       </div>
-      <p className="big-line">{dayLabel(nd.next)} · {DAYS[nd.next].short}</p>
+      {left.length > 1 && (
+        <div className={`seg day-seg n${left.length}`} role="group" aria-label="Lift day">
+          {left.map((d) => (
+            <button key={d} aria-pressed={day === d} onClick={() => { setPick(d); haptic('tick'); }}>{dayLabel(d)}</button>
+          ))}
+        </div>
+      )}
+      <p className="big-line">{dayLabel(day)} · {DAYS[day].short}</p>
       {main && <p className="main-lift"><Icon name="train" size={16} /> {main.name}: <b>{rx(main)}</b></p>}
       <p className="muted small">{preview.items.map((it) => it.name).slice(2).join(' · ')}</p>
       {nd.liftedYesterday && <p className="muted small">You lifted yesterday, so a zone 2 day would be better if you can.</p>}
-      <button className="btn wide" onClick={() => { startSession(nd.next, sessions, cardio, s.where === 'home'); goTab('train'); }}>Start {dayLabel(nd.next)}{s.where === 'home' ? ' at home' : ''}</button>
+      <button className="btn wide" onClick={() => { startSession(day, sessions, cardio, s.where === 'home'); goTab('train'); }}>Start {dayLabel(day)}{s.where === 'home' ? ' at home' : ''}</button>
     </section>
   );
 }
