@@ -11,7 +11,7 @@ import { installViewportFix } from './lib/viewport.js';
 if (isEmpty()) seed();
 initSync();
 installTapHaptics();
-installViewportFix({ windowScrolls: false });
+installViewportFix();
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>

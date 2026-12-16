@@ -80,8 +80,8 @@ export default function SortableList({ items, onReorder, className = 'rows', row
     });
     if (target !== -1) move(drag.id, target);
     setDrag({ ...drag, y: e.clientY });
-    if (e.clientY < 90) scrollByY(-10);
-    else if (e.clientY > window.innerHeight - 150) scrollByY(10);
+    if (e.clientY < 90) scrollByY(-10, listRef.current);
+    else if (e.clientY > window.innerHeight - 150) scrollByY(10, listRef.current);
   };
 
   const finish = (next) => onReorder(next.map((id) => byId[id]).filter(Boolean));
