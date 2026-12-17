@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ACCENTS, FONTS, loadAllFonts } from '../lib/theme.js';
-import { LOGO_COLORS, DEFAULT_LOGO } from '../lib/logo.js';
-import { Sheet, LogoMark } from './ui.jsx';
+import { LOOKS, fontById } from '../lib/theme.js';
+import CustomizeSheet from './CustomizeSheet.jsx';
+import { Icon, Sheet } from './ui.jsx';
 import {
   useSettings, saveSettings, useSyncStatus, sync, signIn, signUp, signOut, clearSample, eraseAll, recentlyDeleted, putMany,
 } from '../store.js';
@@ -121,48 +121,19 @@ function AuthForm() {
 
 function LookSection() {
   const s = useSettings();
-  useEffect(loadAllFonts, []);
-  const current = (s.accent || '').toLowerCase();
-  const isPreset = ACCENTS.some((a) => a.hex === current);
-  const logo = (s.logoColor || DEFAULT_LOGO).toLowerCase();
-  const logoPreset = LOGO_COLORS.some((h) => h.hex === logo);
+  const [open, setOpen] = useState(false);
+  const look = LOOKS.find((l) => l.id === s.look) || LOOKS[0];
   return (
     <section className="set-sec">
       <h3>Look</h3>
-      <p className="muted small">Accent color</p>
-      <div className="swatches" role="group" aria-label="Accent color">
-        {ACCENTS.map((a) => (
-          <button key={a.id} className="swatch" style={{ '--c': a.hex }} aria-pressed={current === a.hex} aria-label={a.name} title={a.name} onClick={() => saveSettings({ accent: a.hex })} />
-        ))}
-        <label className={`swatch swatch-custom${isPreset ? '' : ' on'}`} title="Pick any color">
-          <input type="color" value={/^#[0-9a-f]{6}$/i.test(current) ? current : '#ffcf5c'} onChange={(e) => saveSettings({ accent: e.target.value })} aria-label="Pick any accent color" />
-        </label>
-      </div>
-
-      <p className="muted small" style={{ marginTop: 14 }}>Logo and app icon</p>
-      <div className="swatches" role="group" aria-label="Logo color">
-        {LOGO_COLORS.map((h) => (
-          <button key={h.id} className="logo-swatch" aria-pressed={logo === h.hex} aria-label={h.name} title={h.name} onClick={() => saveSettings({ logoColor: h.hex })}>
-            <LogoMark color={h.hex} size={30} className="" />
-          </button>
-        ))}
-        <label className={`swatch swatch-custom${logoPreset ? '' : ' on'}`} title="Pick any color">
-          <input type="color" value={logo} onChange={(e) => saveSettings({ logoColor: e.target.value })} aria-label="Pick any logo color" />
-        </label>
-      </div>
-      <p className="muted small" style={{ marginTop: 8 }}>
-        The logo changes right away. iPhone keeps the Home Screen icon it saved when you added the app, so to update that too, remove shoot+ from your Home Screen and add it again from Safari.
-      </p>
-
-      <p className="muted small" style={{ marginTop: 14 }}>Heading font</p>
-      <div className="font-list" role="group" aria-label="Heading font">
-        {FONTS.map((f) => (
-          <button key={f.id} className="font-opt" aria-pressed={(s.headingFont || 'bricolage') === f.id} onClick={() => saveSettings({ headingFont: f.id })}>
-            <span className="sample" style={{ fontFamily: `${f.family}, system-ui, sans-serif`, fontWeight: f.weight, letterSpacing: f.tracking }}>Week 3</span>
-            <span className="fname">{f.name}</span>
-          </button>
-        ))}
-      </div>
+      <button className="cus-open" onClick={() => setOpen(true)}>
+        <span>
+          <b>Customize</b>
+          <small>{look.name} · {fontById(s.headingFont).name} · colors, spacing, cards, logo</small>
+        </span>
+        <Icon name="right" size={18} />
+      </button>
+      {open && <CustomizeSheet onClose={() => setOpen(false)} />}
     </section>
   );
 }

@@ -27,6 +27,7 @@
         background: radial-gradient(120% 80% at 50% 42%, #2c2c2a 0%, #1a1a19 55%, #0e0e0d 100%); color: #f2f1ed;
         transition: opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1) 0.12s;
       }
+      [data-mode='light'] #splash { background: radial-gradient(120% 80% at 50% 42%, #fafaf8 0%, #eceeec 55%, #dfe2e0 100%); color: #171a1e; }
       #splash::after {
         content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.1;
         background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.5 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -81,6 +82,9 @@
         try {
           var c = localStorage.getItem('fitplus.logo');
           if (/^#[0-9a-f]{6}$/i.test(c || '')) document.documentElement.style.setProperty('--logo', c);
+          var o = JSON.parse(localStorage.getItem('fitplus.look') || '{}');
+          if (o.look !== 'classic') document.documentElement.dataset.skin = o.look || 'mist';
+          document.documentElement.dataset.mode = o.mode || 'dark';
         } catch (e) {}
         var start = Date.now();
         window.__hideSplash = function () {

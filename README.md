@@ -61,6 +61,20 @@ All in `src/lib/engine.js`, from the program in `src/lib/program.js`:
 - **Back over 3/10** last session → lower-body main lift 10% lighter next time.
 - **Under 6 hours of sleep** → it offers the minimum session (jumps + main lift).
 
+## Looks
+
+Mist and Glow (each in light, dark or matching the iPhone) and Classic, picked in Settings → Customize
+along with the accent, heading font, spacing, corners, background color, tab names and Today's cards.
+
+- `src/styles.css` is the whole app and is what Classic uses. `src/looks.css` sits on top for Mist and Glow
+  and only applies when `<html>` has `data-skin`. Colors there are variables per look and per light/dark, with
+  one color per activity (`--k-lift`, `--k-z2`, `--k-hard`, `--k-food`…).
+- `src/components/TodaySkin.jsx` has Today's cards for Mist and Glow; Classic's are in `src/views/TodayView.jsx`.
+  `WorkoutShape.jsx` draws a workout as its sets: bars in Mist, a dial in Glow.
+- `src/lib/theme.js` lists the choices and puts them on the page. `index.html` sets the look early so the loading screen matches.
+- For words in an accent or status color, use the `-t` variables (`--sun-t`, `--mint-t`…), which stay readable on light pages.
+- `src/lib/homeCards.js` lists Today's cards and which can be half width.
+
 ## Run it on your computer
 
 ```bash

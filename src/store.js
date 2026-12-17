@@ -172,6 +172,12 @@ export const DEFAULT_SETTINGS = {
   accent: '#7fdca0',
   headingFont: 'bricolage',
   logoColor: '#c8c8cc',
+  look: 'mist', // everything from here to tabNames is in Settings → Customize (see lib/theme.js)
+  lookMode: 'dark',
+  spacing: 'cozy',
+  corners: 'round',
+  backdrop: 'soft',
+  tabNames: false,
   programStart: '', // the Monday week 1 starts (YYYY-MM-DD); empty until you pick one
   bodyweight: 230, // lb, used for protein until you log a weigh-in
   proteinPerLb: 0.8, // g of protein per lb of body weight

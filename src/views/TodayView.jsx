@@ -12,7 +12,10 @@ import { startSession, rx } from './TrainView.jsx';
 import CardStack from '../components/CardStack.jsx';
 import StretchCard from '../components/Stretch.jsx';
 import RoutinesCard from '../components/Routines.jsx';
+import { SkinHead, WorkoutHero, WeekCols, ProteinSkin, WeightSkin, VertSkin, StretchSkin, RoutinesSkin } from '../components/TodaySkin.jsx';
 import { CountUp, Icon, Ring } from '../components/ui.jsx';
+import { useSkin } from '../lib/theme.js';
+import { todayCards } from '../lib/homeCards.js';
 import { haptic } from '../lib/haptics.js';
 import { cheer } from '../lib/cheer.js';
 
@@ -20,10 +23,34 @@ export default function TodayView() {
   const s = useSettings();
   const today = todayISO();
   const wk = weekInfo(today, s.programStart);
+  const skin = useSkin();
+  const { plan, busy } = useWeekPlan(); // here rather than in the card, so reminders keep working with the card hidden
+  const cards = (nodes) => todayCards(!!skin).map((c) => ({ ...c, node: nodes[c.id] }));
   const head =
     wk.week == null ? 'Set up your 8 weeks'
     : wk.week === 0 ? `Week 1 in ${wk.startsIn} day${wk.startsIn === 1 ? '' : 's'}`
     : `Week ${wk.week}${wk.block > 1 ? ` · block ${wk.block}` : ''}`;
+
+  if (skin) {
+    return (
+      <>
+        <SkinHead today={today} wk={wk} />
+        {!s.programStart && <StartCard />}
+        <CardStack
+          page="today"
+          cards={cards({
+            workout: <WorkoutHero />,
+            week: <WeekCols plan={plan} how={<PlanHow p={plan} busy={busy} />}>{(d) => <DayItems d={d} />}</WeekCols>,
+            protein: <ProteinSkin />,
+            stretch: (half) => <StretchSkin date={today} half={half} />,
+            weight: (half) => <WeightSkin half={half} />,
+            vert: (half) => <VertSkin half={half} />,
+            routines: (half) => (half ? <RoutinesSkin /> : <RoutinesCard />),
+          })}
+        />
+      </>
+    );
+  }
 
   return (
     <>
@@ -42,15 +69,15 @@ export default function TodayView() {
 
       <CardStack
         page="today"
-        cards={[
-          { id: 'workout', title: 'Workout', node: <WorkoutCard /> },
-          { id: 'stretch', title: 'Tonight’s stretch', node: <StretchCard date={today} /> },
-          { id: 'routines', title: 'Warm-ups & stretches', node: <RoutinesCard /> },
-          { id: 'week', title: 'This week', node: <WeekCard /> },
-          { id: 'protein', title: 'Protein', node: <ProteinCard /> },
-          { id: 'weight', title: 'Weight', node: <WeightCard /> },
-          { id: 'vert', title: 'Vertical', node: <VertCard /> },
-        ]}
+        cards={cards({
+          workout: <WorkoutCard />,
+          stretch: <StretchCard date={today} />,
+          routines: <RoutinesCard />,
+          week: <WeekCard plan={plan} busy={busy} />,
+          protein: <ProteinCard />,
+          weight: <WeightCard />,
+          vert: <VertCard />,
+        })}
       />
     </>
   );
@@ -157,7 +184,7 @@ function WorkoutCard() {
   );
 }
 
-function WeekCard() {
+function WeekCard({ plan, busy }) {
   const s = useSettings();
   const sessions = useSessions();
   const cardio = useCardio();
@@ -169,7 +196,7 @@ function WeekCard() {
         <h2>This week</h2>
         <button className="mini" onClick={() => quickLog('cardio')}><Icon name="plus" size={13} /> Cardio</button>
       </div>
-      <WeekPlan />
+      <WeekPlan p={plan} busy={busy} />
       <div className="week-rings">
         <div className="wr">
           <Ring p={w.lifts.length / 3} size={58} stroke={7}><b>{w.lifts.length}</b><span>/3</span></Ring>
@@ -215,8 +242,8 @@ function savePlanForReminders(p, today, now, s) {
   put('weekplan', { id, ws, days });
 }
 
-/** Each day of the week: what's done, and what's planned and when (around lifestyle+'s calendar). */
-function WeekPlan() {
+/** This week's plan around lifestyle+'s calendar, refreshed every few minutes and saved for reminders. */
+function useWeekPlan() {
   const s = useSettings();
   const sessions = useSessions();
   const cardio = useCardio();
@@ -229,6 +256,36 @@ function WeekPlan() {
   }, []);
   const p = useMemo(() => planWeek({ today, now, busy, sessions, cardio, settings: s }), [today, now, busy, sessions, cardio, s]);
   useEffect(() => savePlanForReminders(p, today, now, s), [p, today, now, s]);
+  return { plan: p, busy };
+}
+
+/** What's done and planned on a day. Tap to log it, start it or look back at it. */
+function DayItems({ d }) {
+  return (
+    <>
+      {d.done.map((x, i) => (
+        <button key={`d${i}`} className={`pd-chip done t-${x.type}`} onClick={() => x.id && openSession(x.id)} disabled={!x.id}>
+          <Icon name="check" size={12} /> {x.label}{x.min ? ` · ${x.min}m` : ''}
+        </button>
+      ))}
+      {d.plan.map((x, i) => (
+        <button
+          key={`p${i}`}
+          className={`pd-chip t-${x.type}`}
+          disabled={!(x.type === 'lift' && d.today) && x.type !== 'zone2' && x.type !== 'walk' && x.type !== 'intervals'}
+          onClick={() => (x.type === 'lift' ? goTab('train') : quickLog('cardio'))}
+        >
+          <Icon name={ICON[x.type]} size={12} /> {x.label}
+          {x.start != null && <span className="pd-time">{hm(x.start)}{x.habit ? ' · usual' : ''}</span>}
+        </button>
+      ))}
+      {!d.done.length && !d.plan.length && d.past && <span className="pd-none">—</span>}
+    </>
+  );
+}
+
+function PlanHow({ p, busy }) {
+  const s = useSettings();
   const source = busy.loaded
     ? 'Times fit around your lifestyle+ calendar and blocks.'
     : busy.calendars
@@ -239,6 +296,16 @@ function WeekPlan() {
 
   return (
     <>
+      <HabitLine habits={p.habits} off={s.habitTimes === false} />
+      <p className="muted small plan-src">{source}</p>
+    </>
+  );
+}
+
+/** Each day of the week: what's done, and what's planned and when. */
+function WeekPlan({ p, busy }) {
+  return (
+    <>
       <ol className="plan-days">
         {p.days.map((d) => (
           <li key={d.date} className={`pd${d.today ? ' today' : ''}${d.past ? ' past' : ''}`}>
@@ -247,31 +314,14 @@ function WeekPlan() {
               <span>{fmt(d.date, { day: 'numeric' })}</span>
             </span>
             <span className="pd-items">
-              {d.done.map((x, i) => (
-                <button key={`d${i}`} className={`pd-chip done t-${x.type}`} onClick={() => x.id && openSession(x.id)} disabled={!x.id}>
-                  <Icon name="check" size={12} /> {x.label}{x.min ? ` · ${x.min}m` : ''}
-                </button>
-              ))}
-              {d.plan.map((x, i) => (
-                <button
-                  key={`p${i}`}
-                  className={`pd-chip t-${x.type}`}
-                  disabled={!(x.type === 'lift' && d.today) && x.type !== 'zone2' && x.type !== 'walk' && x.type !== 'intervals'}
-                  onClick={() => (x.type === 'lift' ? goTab('train') : quickLog('cardio'))}
-                >
-                  <Icon name={ICON[x.type]} size={12} /> {x.label}
-                  {x.start != null && <span className="pd-time">{hm(x.start)}{x.habit ? ' · usual' : ''}</span>}
-                </button>
-              ))}
-              {!d.done.length && !d.plan.length && d.past && <span className="pd-none">—</span>}
+              <DayItems d={d} />
             </span>
             {d.free != null && <span className="pd-free">{d.allDay.length ? '★ ' : ''}{d.free >= 60 ? `${Math.round(d.free / 60)}h` : `${d.free}m`} free</span>}
           </li>
         ))}
       </ol>
       {p.notes.map((n) => <p key={n} className="plan-note">{n}</p>)}
-      <HabitLine habits={p.habits} off={s.habitTimes === false} />
-      <p className="muted small plan-src">{source}</p>
+      <PlanHow p={p} busy={busy} />
     </>
   );
 }

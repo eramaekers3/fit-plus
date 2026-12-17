@@ -5,7 +5,8 @@ import { e1Series, weekSummary, setsPerMuscle, sorePatterns, done } from '../lib
 import { MUSCLES, DAYS, dayLabel, exName } from '../lib/program.js';
 import { todayISO, addDays, fmt, weekStart } from '../lib/dates.js';
 import { openSession, openVert, openExercise } from '../lib/open.js';
-import { LineChart, BandBars, ColBars } from '../components/Charts.jsx';
+import { LineChart, BandBars, ColBars, MuscleGrid, Spark } from '../components/Charts.jsx';
+import { useSkin } from '../lib/theme.js';
 import CardStack from '../components/CardStack.jsx';
 import { Icon } from '../components/ui.jsx';
 
@@ -18,6 +19,7 @@ const MAIN_LIFTS = [
 export default function ProgressView() {
   const sessions = useSessions();
   const n = done(sessions).length;
+  const half = useSkin() ? 'on' : undefined;
   return (
     <>
       <header className="page-head">
@@ -27,15 +29,15 @@ export default function ProgressView() {
       </header>
       <CardStack
         page="progress"
-        cards={[
-          { id: 'vert', title: 'Vertical', node: <Vertical /> },
+        cards={(half ? (c) => [c[1], c[0], c[4], c[2], c[3], c[5], c[6]] : (c) => c)([
+          { id: 'vert', title: 'Vertical', half, node: <Vertical /> },
           { id: 'lifts', title: 'Main lifts', node: <MainLifts /> },
           { id: 'muscles', title: 'Sets per muscle', node: <Muscles /> },
           { id: 'cardio', title: 'Cardio', node: <Cardio /> },
-          { id: 'back', title: 'Back', node: <Back /> },
+          { id: 'back', title: 'Back', half, node: <Back /> },
           { id: 'prs', title: 'Records', node: <Records /> },
           { id: 'history', title: 'History', node: <History /> },
-        ]}
+        ])}
       />
     </>
   );
@@ -46,9 +48,10 @@ function Vertical() {
   const sorted = [...verts].sort((a, b) => a.date.localeCompare(b.date));
   const base = sorted[0];
   const last = sorted.at(-1);
+  const skin = useSkin();
   return (
     <section className="card">
-      <div className="card-head"><h2>Vertical jump</h2><button className="mini" onClick={openVert}>Log a test</button></div>
+      <div className="card-head"><h2>{skin ? 'Vertical' : 'Vertical jump'}</h2><button className="mini" onClick={openVert}>{skin ? 'Test' : 'Log a test'}</button></div>
       {!base ? (
         <p className="empty">No test yet. Do one in week 0 and again at the end of week 8.</p>
       ) : (
@@ -77,14 +80,25 @@ function MainLifts() {
   const series = useMemo(() => e1Series(sessions, exId), [sessions, exId]);
   const last = series.at(-1);
   const first = series[0];
+  const skin = useSkin();
+  const name = (l) => exName((s.swaps || {})[l.ex] || l.ex).replace(' deadlift', '').replace(' press', '');
+  const each = useMemo(() => MAIN_LIFTS.map((l) => e1Series(sessions, (s.swaps || {})[l.ex] || l.ex)), [sessions, s.swaps]);
   return (
     <section className="card">
       <div className="card-head"><h2>Estimated max</h2>{last && <span className="meta">{last.v} lb</span>}</div>
-      <div className="seg lift-seg" role="group" aria-label="Lift">
+      {skin ? (
+        <div className="lt" role="group" aria-label="Lift">
+          {MAIN_LIFTS.map((l, i) => (
+            <button key={l.ex} aria-pressed={pick === i} onClick={() => setPick(i)}>
+              <span>{name(l)}</span><b>{each[i].length ? each[i].at(-1).v : '—'}</b><Spark values={each[i].map((p) => p.v)} />
+            </button>
+          ))}
+        </div>
+      ) : <div className="seg lift-seg" role="group" aria-label="Lift">
         {MAIN_LIFTS.map((l, i) => (
-          <button key={l.ex} aria-pressed={pick === i} onClick={() => setPick(i)}>{exName((s.swaps || {})[l.ex] || l.ex).replace(' deadlift', '').replace(' press', '')}</button>
+          <button key={l.ex} aria-pressed={pick === i} onClick={() => setPick(i)}>{name(l)}</button>
         ))}
-      </div>
+      </div>}
       <LineChart points={series} label={`${exName(exId)} estimated max`} unit="" />
       {first && last && series.length > 1 && (
         <p className="muted small">
@@ -105,6 +119,7 @@ function Muscles() {
   const per = setsPerMuscle(inWeek);
   const rows = MUSCLES.filter((m) => m.id !== 'lowback').map((m) => ({ id: m.id, name: m.name, v: per[m.id] }));
   const pats = sorePatterns(sessions, today);
+  const skin = useSkin();
   return (
     <section className="card">
       <div className="card-head">
@@ -115,8 +130,8 @@ function Muscles() {
           <button className="icon-btn sm" aria-label="Later week" disabled={!weeksBack} onClick={() => setWeeksBack(weeksBack - 1)}><Icon name="right" size={16} /></button>
         </span>
       </div>
-      <BandBars rows={rows} lo={10} hi={20} max={24} />
-      <p className="muted small">The shaded band is Galpin’s 10–20 hard sets per muscle per week. Secondary muscles count half a set. Jumps aren’t counted.</p>
+      {skin ? <MuscleGrid rows={rows} lo={10} hi={20} /> : <BandBars rows={rows} lo={10} hi={20} max={24} />}
+      <p className="muted small">{skin ? 'Full means 10 hard sets; 10–20 a week is Galpin’s target.' : 'The shaded band is Galpin’s 10–20 hard sets per muscle per week.'} Secondary muscles count half a set. Jumps aren’t counted.</p>
       {pats.length > 0 && (
         <div className="flag">
           <b>Often sore:</b> {pats.map((p) => `${p.name} (${p.n} of last ${p.of})`).join(', ')}. If it keeps up, trim a set for that muscle in the week.

@@ -31,6 +31,7 @@ export function LineChart({ points, dots = [], unit = '', label = 'Chart', color
           <text x={L - 6} y={y(v) + 4} textAnchor="end">{Math.round(v)}{unit}</text>
         </g>
       ))}
+      <polygon className="area" points={`${x(points[0].date)},${H - B} ${points.map((p) => `${x(p.date)},${y(p.v)}`).join(' ')} ${x(last.date)},${H - B}`} style={{ fill: color }} />
       {dots.map((p, i) => <circle key={i} cx={x(p.date)} cy={y(p.v)} r="2.4" className="dot" />)}
       <polyline className="ln" points={points.map((p) => `${x(p.date)},${y(p.v)}`).join(' ')} style={{ stroke: color }} pathLength="1" />
       <circle cx={x(last.date)} cy={y(last.v)} r="4.5" className="end" style={{ fill: color }} />
@@ -81,5 +82,33 @@ export function ColBars({ cols, goal, unit = '' }) {
         </div>
       ))}
     </div>
+  );
+}
+
+/** A tiny line with no axes, for small cards. Takes the card's color. */
+export function Spark({ values }) {
+  if (values.length < 2) return <span className="spark" />;
+  const lo = Math.min(...values), hi = Math.max(...values);
+  const pt = (v, i) => `${2 + (i / (values.length - 1)) * 116},${hi === lo ? 18 : 33 - ((v - lo) / (hi - lo)) * 30}`;
+  const line = values.map(pt).join(' ');
+  return (
+    <svg className="spark" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points={`2,36 ${line} 118,36`} />
+      <polyline points={line} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+/** Each muscle as a tile (Mist) or ring (Glow) that fills toward the weekly target. */
+export function MuscleGrid({ rows, lo, hi }) {
+  return (
+    <ul className="mg">
+      {rows.map((r) => (
+        <li key={r.id} className={r.v >= hi ? 'over' : r.v >= lo ? 'in' : r.v > 0 ? 'under' : 'zero'} style={{ '--p': Math.min(1, r.v / lo) }}>
+          <span className="mg-v"><b>{Number.isInteger(r.v) ? r.v : r.v.toFixed(1)}</b></span>
+          <span className="mg-n">{r.name}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

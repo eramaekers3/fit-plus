@@ -5,9 +5,10 @@ import { prescribe, weekInfo, historyOf, e1rm } from '../lib/engine.js';
 import { DAYS, dayIds, splitOf, SPLITS, PHASES, WARMUP, BACK_RULES, ALTERNATIVES, EXERCISES, dayLabel, exName, muscleName, EQUIP, equipFor, itemEq } from '../lib/program.js';
 import { todayISO, fmt, addDays, weekStart } from '../lib/dates.js';
 import { openExercise } from '../lib/open.js';
-import { rx } from './TrainView.jsx';
+import { rx, splitRx } from './TrainView.jsx';
 import { StartCard } from './TodayView.jsx';
 import { Icon, Sheet } from '../components/ui.jsx';
+import { useSkin } from '../lib/theme.js';
 import CardStack from '../components/CardStack.jsx';
 import { toast } from '../lib/toast.js';
 import { haptic } from '../lib/haptics.js';
@@ -66,6 +67,8 @@ export function SplitPick({ hint = true }) {
 function Weeks({ wk }) {
   const s = useSettings();
   const [editing, setEditing] = useState(false);
+  const skin = useSkin();
+  const startOf = (w) => (s.programStart ? addDays(s.programStart, (w - 1) * 7 + (wk.block > 1 ? (wk.block - 1) * 56 : 0)) : null);
   return (
     <section className="card">
       <div className="card-head">
@@ -78,10 +81,10 @@ function Weeks({ wk }) {
           <button className="btn ghost" onClick={() => { saveSettings({ programStart: '' }); setEditing(false); }}>Clear</button>
         </div>
       )}
-      <ol className="week-list">
+      {skin ? <WeekMap wk={wk} startOf={startOf} /> : <ol className="week-list">
         {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((w) => {
           const p = PHASES[w];
-          const start = s.programStart ? addDays(s.programStart, (w - 1) * 7 + (wk.block > 1 ? (wk.block - 1) * 56 : 0)) : null;
+          const start = startOf(w);
           return (
             <li key={w} className={`wk-row${wk.week === w ? ' now' : ''}${p.deload ? ' dl' : ''}${wk.week != null && w < wk.week ? ' past' : ''}`}>
               <span className="wk-n">{w}</span>
@@ -93,8 +96,31 @@ function Weeks({ wk }) {
             </li>
           );
         })}
-      </ol>
+      </ol>}
     </section>
+  );
+}
+
+// How hard each week is on the main lifts, for the bars below (deloads drop; weeks 5 to 7 go heavier).
+const EFFORT = [0.2, 0.5, 0.58, 0.66, 0.3, 0.78, 0.88, 1, 0.34];
+
+/** The 8 weeks as bars, with the one you tap explained underneath. */
+function WeekMap({ wk, startOf }) {
+  const [pick, setPick] = useState(null);
+  const at = pick ?? wk.week ?? 1;
+  const p = PHASES[at];
+  const start = at > 0 ? startOf(at) : null;
+  return (
+    <>
+      <div className="wm" role="group" aria-label="Weeks">
+        {EFFORT.map((h, w) => (
+          <button key={w} className={`${wk.week != null && w < wk.week ? 'past' : w === wk.week ? 'now' : ''}${PHASES[w].deload ? ' dl' : ''}`} aria-pressed={at === w} aria-label={`Week ${w}: ${PHASES[w].name}`} onClick={() => { setPick(w); haptic('tick'); }}>
+            <span><i style={{ height: `${h * 100}%` }} /></span><b>{w}</b>
+          </button>
+        ))}
+      </div>
+      <div className="wm-note"><b>{p.name}{start ? <small>{fmt(start, { month: 'short', day: 'numeric' })}</small> : null}</b><p>{p.note}</p></div>
+    </>
   );
 }
 
@@ -103,6 +129,27 @@ function DayCard({ day }) {
   const sessions = useSessions();
   const today = todayISO();
   const plan = useMemo(() => prescribe({ day, date: today, sessions, settings: s }), [day, today, sessions, s]);
+  const skin = useSkin();
+  if (skin) {
+    return (
+      <section className="card">
+        <div className="card-head"><h2>{DAYS[day].short}</h2><span className="meta">{dayLabel(day)} · next time</span></div>
+        <ol className="tp-list">
+          {plan.items.map((it) => {
+            const [sets, load] = splitRx(it);
+            return (
+              <li key={it.key} className={`k-${it.kind}${it.ss ? ' ss' : ''}`}>
+                <button onClick={() => openExercise(it.ex)}>
+                  <span className="tp-n">{it.name}<small>{sets} · rest {Math.round((it.rest / 60) * 10) / 10} min{it.ss ? ` · superset ${it.ss}` : ''}{s.swaps && s.swaps[it.slot] ? ' · swapped' : ''}</small></span>
+                  {load && <b className={/\d/.test(load) ? '' : 'word'}>{load}</b>}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+    );
+  }
   return (
     <section className="card">
       <div className="card-head"><h2>{dayLabel(day)} · {DAYS[day].short}</h2><span className="meta">next time</span></div>

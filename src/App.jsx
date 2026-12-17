@@ -146,6 +146,7 @@ export default function App() {
       </div>
       </div>
 
+      <div className="clock-shade" aria-hidden="true" />
       <RestBar />
 
       <button className="fab" onClick={() => quickLog('protein')} aria-label="Log protein, weight or cardio">
@@ -154,9 +155,9 @@ export default function App() {
 
       <nav className="tabbar" aria-label="Sections">
         {TABS.map((t) => (
-          <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)}>
+          <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)} aria-label={t.label}>
             <Icon name={t.id} size={22} />
-            {t.label}
+            <span className="tab-l">{t.label}</span>
             {t.id === 'train' && live && <i className="tab-live" aria-label="Workout in progress" />}
           </button>
         ))}

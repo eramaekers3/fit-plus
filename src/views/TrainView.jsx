@@ -12,6 +12,8 @@ import { cheer } from '../lib/cheer.js';
 import { toast } from '../lib/toast.js';
 import { open } from '../lib/open.js';
 import { Icon, Sheet } from '../components/ui.jsx';
+import { WorkoutShape } from '../components/WorkoutShape.jsx';
+import { useSkin } from '../lib/theme.js';
 import RoutinesCard, { AdaptiveSheet, LibrarySheet } from '../components/Routines.jsx';
 import { StartCard } from './TodayView.jsx';
 
@@ -57,6 +59,56 @@ function Picker() {
   const day = (pick && ids.includes(pick) ? pick : null) || nd.next || ids[0];
   const home = s.where === 'home';
   const preview = useMemo(() => prescribe({ day, date: today, sessions, settings: s, home }), [day, today, sessions, s, home]);
+  const skin = useSkin();
+  const start = () => startSession(day, sessions, cardio, home);
+  const tip = nd.liftedToday ? 'You already lifted today. Another session would cut into recovery.' : nd.liftedYesterday ? 'You lifted yesterday. Keep a day between lifts if you can — today is a good zone 2 day.' : '';
+
+  if (skin) {
+    const notes = preview.notes.filter((n) => n.kind === 'week' || n.kind === 'home');
+    return (
+      <>
+        <header className="page-head tp-head">
+          <h1>Train</h1>
+          <div className="seg" role="group" aria-label="Where you're lifting">
+            {[['gym', 'Gym'], ['home', 'Home']].map(([id, label]) => (
+              <button key={id} aria-pressed={(s.where || 'gym') === id} onClick={() => { saveSettings({ where: id }); haptic('tick'); }}>{label}</button>
+            ))}
+          </div>
+        </header>
+        {!s.programStart && <StartCard />}
+        <div className="tp-days" role="group" aria-label="Lift day">
+          {ids.map((d) => (
+            <button key={d} aria-pressed={day === d} onClick={() => { setPick(d); haptic('tick'); }}>
+              <span>{dayLabel(d)}{nd.doneThisWeek.has(d) && <Icon name="check" size={15} />}</span>
+              <b>{DAYS[d].short.split(' · ').at(-1)}</b>
+            </button>
+          ))}
+        </div>
+        {tip && <p className="banner">{tip}</p>}
+        <section className="card tp">
+          <WorkoutShape items={preview.items}>
+            <b className="wh-num">{preview.items.filter((it) => !it.skipped).reduce((t, it) => t + it.sets, 0)}<small> sets</small></b>
+            <span className="wh-sub">{preview.items.length} exercises, about 60 min</span>
+          </WorkoutShape>
+          <button className="btn wide big-btn" onClick={start}>Start {dayLabel(day)}{home ? ' at home' : ''}</button>
+          <p className="muted small center-text">First a quick body check; the workout adjusts to it.</p>
+          <ol className="tp-list">
+            {preview.items.map((it) => {
+              const [plan, load] = splitRx(it);
+              return (
+                <li key={it.key} className={`k-${it.kind}${it.ss ? ' ss' : ''}`}>
+                  <span className="tp-n">{it.name}<small>{plan}{it.ss ? ` · superset ${it.ss}` : ''}</small></span>
+                  {load && <b className={/\d/.test(load) ? '' : 'word'}>{load}</b>}
+                </li>
+              );
+            })}
+          </ol>
+          {notes.map((n) => <p key={n.text} className="muted small">{n.text}</p>)}
+        </section>
+        <RoutinesCard kind="warm" />
+      </>
+    );
+  }
 
   return (
     <>
@@ -123,6 +175,12 @@ export function rx(it) {
   const w = it.kind === 'jump' ? (it.jumpW ? (it.w != null ? ` · ${it.w} lb` : ' · pick weight') : '') : it.bw ? (it.w ? ` · +${it.w} lb` : ' · bodyweight') : it.assist ? (it.w != null ? ` · ${it.w} lb help` : ' · pick help') : it.w != null ? ` · ${it.w} lb` : ' · pick weight';
   return `${it.sets} × ${reps}${unit}${side}${w}`;
 }
+
+/** "4 × 5 · 225 lb" → ["4 × 5", "225 lb"] */
+export const splitRx = (it) => {
+  const [plan, ...rest] = rx(it).split(' · ');
+  return [plan, rest.join(' · ')];
+};
 
 /* ---------- Body check ---------- */
 
@@ -261,6 +319,7 @@ function BodyCheck({ session }) {
 /* ---------- The workout ---------- */
 
 function Workout({ session }) {
+  const skin = useSkin();
   const [finishing, setFinishing] = useState(false);
   const [warmOpen, setWarmOpen] = useState(() => !Object.keys(session.warm || {}).length);
   const [warmSheet, setWarmSheet] = useState(null); // 'adapt' | 'pick'
@@ -303,6 +362,16 @@ function Workout({ session }) {
 
   return (
     <>
+      {skin ? (
+        <section className="card wh live tw">
+          <div className="wh-top"><span>{dayLabel(session.day)}{session.week ? ` · week ${session.week}` : ''}{session.deload ? ' · deload' : ''}{session.minimal ? ' · minimum' : ''}{session.home ? ' · home' : ''}</span><span>{items.filter((x) => !x.skipped && (x.log || []).length >= x.sets).length} of {items.filter((x) => !x.skipped).length} exercises</span></div>
+          <WorkoutShape items={items} live>
+            <b className="wh-title">{DAYS[session.day].short}</b>
+            <span className="wh-num">{doneSets}<small> of {totalSets} sets</small></span>
+          </WorkoutShape>
+        </section>
+      ) : (
+      <>
       <header className="dayhead">
         <div>
           <div className="eyebrow">{session.week === 0 ? 'Week 0' : session.week ? `Week ${session.week}` : ''}{session.deload ? ' · deload' : ''}{session.minimal ? ' · minimum' : ''}{session.home ? ' · home' : ''}</div>
@@ -317,6 +386,8 @@ function Workout({ session }) {
         </div>
       </header>
       <div className="progress-line" aria-hidden="true"><i style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} /></div>
+      </>
+      )}
 
       {(session.notes || []).length > 0 && (
         <section className="card adjust-card compact">
@@ -420,6 +491,8 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
   const [h, setH] = useState('');
   const curReps = reps ?? it.reps;
   const isMain = it.kind === 'main';
+  const skin = useSkin(); // Mist and Glow put the weight, reps and reps-left buttons together in one panel
+  const dots = skin && <span className="ex-dots" aria-hidden="true">{Array.from({ length: Math.max(it.sets, log.length) }, (_, i) => <i key={i} className={i < log.length ? 'on' : ''} />)}</span>;
 
   const setW = (w) => updItem(it.key, (x) => ({ ...x, w: Math.max(0, w) }));
 
@@ -485,6 +558,7 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
             </span>
           </span>
           <span className="ex-fold-side">
+            {dots}
             <span className="meta">{doneAll ? 'Done ✓' : log.length ? `${log.length}/${it.sets}` : `${it.sets} sets`}</span>
             <Icon name="down" size={16} />
           </span>
@@ -492,6 +566,24 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
       </section>
     );
   }
+
+  const weightRow = (it.kind !== 'jump' || it.jumpW) && !doneAll && (
+    <div className="weight-row">
+      <button className="icon-btn" aria-label={`${it.inc} lb lighter`} onClick={() => setW((it.w ?? 0) - it.inc)}><Icon name="minus" /></button>
+      <label className="weight-box">
+        <input
+          className="weight-in"
+          inputMode="decimal"
+          value={it.w ?? ''}
+          placeholder={it.bw ? '0' : 'lb'}
+          onChange={(e) => updItem(it.key, (x) => ({ ...x, w: e.target.value === '' ? null : Number(e.target.value.replace(/[^\d.]/g, '')) }))}
+          aria-label="Weight in pounds"
+        />
+        <span>{unit}</span>
+      </label>
+      <button className="icon-btn" aria-label={`${it.inc} lb heavier`} onClick={() => setW((it.w ?? 0) + it.inc)}><Icon name="plus" /></button>
+    </div>
+  );
 
   return (
     <section className={`card ex-card k-${it.kind}${doneAll ? ' all-done' : ''}`}>
@@ -523,23 +615,7 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
       {it.why.length > 0 && <p className="ex-why">{it.why.join(' · ')}</p>}
       {it.cue && <p className="ex-cue">{it.cue}</p>}
 
-      {(it.kind !== 'jump' || it.jumpW) && !doneAll && (
-        <div className="weight-row">
-          <button className="icon-btn" aria-label={`${it.inc} lb lighter`} onClick={() => setW((it.w ?? 0) - it.inc)}><Icon name="minus" /></button>
-          <label className="weight-box">
-            <input
-              className="weight-in"
-              inputMode="decimal"
-              value={it.w ?? ''}
-              placeholder={it.bw ? '0' : 'lb'}
-              onChange={(e) => updItem(it.key, (x) => ({ ...x, w: e.target.value === '' ? null : Number(e.target.value.replace(/[^\d.]/g, '')) }))}
-              aria-label="Weight in pounds"
-            />
-            <span>{unit}</span>
-          </label>
-          <button className="icon-btn" aria-label={`${it.inc} lb heavier`} onClick={() => setW((it.w ?? 0) + it.inc)}><Icon name="plus" /></button>
-        </div>
-      )}
+      {!skin && weightRow}
       {it.kind === 'jump' && it.lastBest ? <p className="muted small">Best so far: {it.lastBest} in</p> : null}
 
       <ol className="sets">
@@ -572,6 +648,8 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
         ))}
         {!doneAll && (
           <li className="set current-set">
+            {skin && <p className="cs-top">Set {log.length + 1} of {it.sets}</p>}
+            {skin && weightRow}
             <div className="set-line now">
               <span className="set-n">{log.length + 1}</span>
               {it.kind === 'jump' ? (

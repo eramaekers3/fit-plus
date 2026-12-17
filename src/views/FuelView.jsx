@@ -10,6 +10,8 @@ import { toast } from '../lib/toast.js';
 import { put } from '../store.js';
 import { CountUp, Icon, Ring } from '../components/ui.jsx';
 import { LineChart, ColBars } from '../components/Charts.jsx';
+import { Meals, MealChips } from '../components/TodaySkin.jsx';
+import { useSkin } from '../lib/theme.js';
 import CardStack from '../components/CardStack.jsx';
 
 export default function FuelView() {
@@ -43,26 +45,37 @@ function TodayProtein({ target }) {
   const today = todayISO();
   const list = food.filter((f) => f.date === today).sort((a, b) => (a.at || '').localeCompare(b.at || ''));
   const got = list.reduce((t, f) => t + (Number(f.g) || 0), 0);
+  const skin = useSkin();
   return (
-    <section className="card">
+    <section className={skin ? 'card pc' : 'card'}>
       <div className="card-head">
         <h2>Today</h2>
         <button className="mini sun" onClick={() => quickLog('protein')}><Icon name="plus" size={13} /> Log</button>
       </div>
-      <div className="hero-row">
-        <div>
-          <div className="big"><CountUp value={got} /><span> / {target} g</span></div>
-          <p className="muted small">{got >= target ? 'Done for today.' : `${target - got} g to go`}</p>
-        </div>
-        <Ring p={got / (target || 1)} size={78} stroke={8} color="var(--mint)"><b>{Math.round((got / (target || 1)) * 100)}%</b></Ring>
-      </div>
-      <div className="chips meal-chips">
-        {(s.meals || []).map((m) => (
-          <button key={m.id} className="chip" onClick={(e) => { logProtein(m.g, m.name); haptic('success'); cheer(e.currentTarget, { text: `+${m.g} g` }); }}>
-            {m.name} <span className="muted">{m.g}g</span>
-          </button>
-        ))}
-      </div>
+      {skin ? (
+        <>
+          <div className="pc-num"><span className="big"><CountUp value={got} /><span> / {target} g</span></span><span className="pc-left">{got >= target ? 'Target hit' : `${Math.round((got / (target || 1)) * 100)}%`}</span></div>
+          <Meals list={list} target={target} />
+          <MealChips meals={s.meals || []} />
+        </>
+      ) : (
+        <>
+          <div className="hero-row">
+            <div>
+              <div className="big"><CountUp value={got} /><span> / {target} g</span></div>
+              <p className="muted small">{got >= target ? 'Done for today.' : `${target - got} g to go`}</p>
+            </div>
+            <Ring p={got / (target || 1)} size={78} stroke={8} color="var(--mint)"><b>{Math.round((got / (target || 1)) * 100)}%</b></Ring>
+          </div>
+          <div className="chips meal-chips">
+            {(s.meals || []).map((m) => (
+              <button key={m.id} className="chip" onClick={(e) => { logProtein(m.g, m.name); haptic('success'); cheer(e.currentTarget, { text: `+${m.g} g` }); }}>
+                {m.name} <span className="muted">{m.g}g</span>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {list.length > 0 && (
         <ul className="rows food-rows">
           {list.map((f) => (
@@ -96,7 +109,7 @@ function ProteinWeek({ target }) {
   return (
     <section className="card">
       <div className="card-head"><h2>Last 7 days</h2><span className="meta">{hit}/7 days on target</span></div>
-      <ColBars cols={cols} goal={target} />
+      <div className="k-food"><ColBars cols={cols} goal={target} /></div>
     </section>
   );
 }
