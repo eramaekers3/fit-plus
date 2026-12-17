@@ -75,6 +75,12 @@ along with the accent, heading font, spacing, corners, background color, tab nam
 - For words in an accent or status color, use the `-t` variables (`--sun-t`, `--mint-t`…), which stay readable on light pages.
 - `src/lib/homeCards.js` lists Today's cards and which can be half width.
 
+### Your own sets and supersets
+
+Change them during a workout (under each exercise) or for good in Plan or Train → Edit. Permanent changes are in the
+`dayEdits` setting (`src/lib/dayedits.js`) and `prescribe` applies them before deloads and soreness, so those still cut
+from your numbers. `src/lib/supersets.js` has the pairing rules.
+
 ## Run it on your computer
 
 ```bash

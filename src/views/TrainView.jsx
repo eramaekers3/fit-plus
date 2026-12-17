@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { put, patch, remove, useSettings, saveSettings } from '../store.js';
+import { get, put, patch, remove, useSettings, saveSettings, SETTINGS_ID } from '../store.js';
 import { useSessions, useCardio, useOpenSession } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions, focusNudge, addedItem } from '../lib/engine.js';
 import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions, EQUIP, eqUnit, equipFor, itemEq, FOCUS, focusOf } from '../lib/program.js';
@@ -11,6 +11,9 @@ import { scrollToTop } from '../lib/scroller.js';
 import { cheer } from '../lib/cheer.js';
 import { toast } from '../lib/toast.js';
 import { open } from '../lib/open.js';
+import { link, unlink, tidy, nextInSuperset } from '../lib/supersets.js';
+import { changeSets, keepSupersets } from '../lib/dayedits.js';
+import DayEditor, { SetCount } from '../components/DayEditor.jsx';
 import { Icon, Sheet } from '../components/ui.jsx';
 import { WorkoutShape } from '../components/WorkoutShape.jsx';
 import { useSkin } from '../lib/theme.js';
@@ -60,6 +63,8 @@ function Picker() {
   const home = s.where === 'home';
   const preview = useMemo(() => prescribe({ day, date: today, sessions, settings: s, home }), [day, today, sessions, s, home]);
   const skin = useSkin();
+  const [editing, setEditing] = useState(false);
+  const editor = editing && <DayEditor day={day} onClose={() => setEditing(false)} />;
   const start = () => startSession(day, sessions, cardio, home);
   const tip = nd.liftedToday ? 'You already lifted today. Another session would cut into recovery.' : nd.liftedYesterday ? 'You lifted yesterday. Keep a day between lifts if you can — today is a good zone 2 day.' : '';
 
@@ -92,6 +97,7 @@ function Picker() {
           </WorkoutShape>
           <button className="btn wide big-btn" onClick={start}>Start {dayLabel(day)}{home ? ' at home' : ''}</button>
           <p className="muted small center-text">First a quick body check; the workout adjusts to it.</p>
+          <button className="mini de-open" onClick={() => setEditing(true)}><Icon name="link" size={14} /> Edit sets and supersets</button>
           <ol className="tp-list">
             {preview.items.map((it) => {
               const [plan, load] = splitRx(it);
@@ -106,6 +112,7 @@ function Picker() {
           {notes.map((n) => <p key={n.text} className="muted small">{n.text}</p>)}
         </section>
         <RoutinesCard kind="warm" />
+        {editor}
       </>
     );
   }
@@ -144,6 +151,7 @@ function Picker() {
       <section className="card">
         <div className="card-head">
           <h2>{DAYS[day].short}{home ? ' · home' : ''}</h2>
+          <button className="mini" onClick={() => setEditing(true)} aria-label={`Edit sets and supersets for ${dayLabel(day)}`}>Edit</button>
           <span className="meta">~60 min</span>
         </div>
         <ul className="rows preview-rows">
@@ -163,6 +171,7 @@ function Picker() {
       </section>
 
       <RoutinesCard kind="warm" />
+      {editor}
     </>
   );
 }
@@ -342,10 +351,8 @@ function Workout({ session }) {
   const removeItem = (it) => {
     const n = (it.log || []).length;
     if (n && !window.confirm(`Remove ${it.name} and the ${n} set${n > 1 ? 's' : ''} you logged?`)) return;
-    // A superset partner left on its own isn't a superset any more.
-    const rest = (session.items || []).filter((x) => x.key !== it.key);
-    const items = rest.map((x) => (it.ss && x.ss === it.ss && rest.filter((y) => y.ss === it.ss).length === 1 ? { ...x, ss: null } : x));
-    patch(session.id, { items });
+    // A superset partner left on its own isn't a superset any more (tidy sees to that).
+    patch(session.id, { items: tidy((session.items || []).filter((x) => x.key !== it.key)) });
     haptic('tick');
     toast(`Removed ${it.name}`);
   };
@@ -446,6 +453,7 @@ function Workout({ session }) {
           updItem={updItem}
           onRemove={() => removeItem(it)}
           open={isOpen(it.key)}
+          onHold={() => setOpened((o) => ({ ...o, [it.key]: true }))}
           onToggle={() => { setOpened((o) => ({ ...o, [it.key]: !isOpen(it.key) })); haptic('tick'); }}
         />
       ))}
@@ -471,22 +479,23 @@ function Workout({ session }) {
 function nextUp(session, it, setIdx) {
   const items = session.items.filter((x) => !x.skipped);
   if (it.ss) {
-    const pair = items.filter((x) => x.ss === it.ss);
-    const other = pair.find((x) => x.key !== it.key);
-    if (other && (other.log || []).length <= setIdx && (other.log || []).length < other.sets) return `${other.name} · set ${(other.log || []).length + 1} of ${other.sets}`;
+    // The set just logged isn't in `session` yet, so count it here.
+    const n = nextInSuperset(items.map((x) => (x.key === it.key ? { ...x, log: Array(setIdx + 1).fill(0) } : x)), it.ss);
+    if (n) return `${n.name} · set ${(n.log || []).length + 1} of ${n.sets}`;
   }
   if (setIdx + 1 < it.sets) return `${it.name} · set ${setIdx + 2} of ${it.sets}`;
   const after = items.slice(items.findIndex((x) => x.key === it.key) + 1).find((x) => (x.log || []).length < x.sets);
   return after ? `${after.name} · set ${(after.log || []).length + 1} of ${after.sets}` : '';
 }
 
-function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }) {
+function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle, onHold }) {
   const s = useSettings();
   const sessions = useSessions();
   const log = it.log || [];
   const doneAll = log.length >= it.sets;
   const [editing, setEditing] = useState(null); // index of a logged set being changed
   const [swapping, setSwapping] = useState(false);
+  const [pairing, setPairing] = useState(false);
   const [reps, setReps] = useState(null);
   const [h, setH] = useState('');
   const curReps = reps ?? it.reps;
@@ -515,6 +524,37 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
     updItem(it.key, (x) => ({ ...x, log: x.log.filter((_, j) => j !== i) }));
     setEditing(null);
   };
+
+  // More or fewer sets today, with a tap to make it stick. Taking away a set that's already logged can be undone.
+  const day = dayLabel(session.day);
+  const inDay = it.slot && DAYS[session.day].slots.some((x) => x.ex === it.slot);
+  const addSets = (by) => {
+    const before = it;
+    const sets = Math.max(1, it.sets + by);
+    const lost = Math.max(0, log.length - sets);
+    const adj = (it.adj || 0) + by;
+    updItem(it.key, (x) => ({ ...x, sets, adj, log: (x.log || []).slice(0, sets) }));
+    setEditing(null);
+    onHold(); // taking the last open set away finishes the exercise; don't fold it under your finger
+    if (lost) toast('Removed a logged set', { label: 'Undo', run: () => editItems(session.id, (list) => list.map((x) => (x.key === it.key ? before : x))) });
+    else if (inDay && adj)
+      toast(`${sets} set${sets === 1 ? '' : 's'} today`, {
+        label: `Do this every ${day}`,
+        run: () => {
+          changeSets(get(SETTINGS_ID) || {}, session.day, it.slot, adj);
+          editItems(session.id, (list) => list.map((x) => (x.key === it.key ? { ...x, adj: 0 } : x)));
+          toast(`Saved for every ${day}`);
+        },
+      });
+  };
+  const removeLogged = (i) => {
+    const before = it;
+    updItem(it.key, (x) => ({ ...x, sets: Math.max(1, x.sets - 1), log: x.log.filter((_, j) => j !== i) }));
+    setEditing(null);
+    toast('Set removed', { label: 'Undo', run: () => editItems(session.id, (list) => list.map((x) => (x.key === it.key ? before : x))) });
+  };
+  const partners = it.ss ? session.items.filter((x) => x.ss === it.ss && x.key !== it.key) : [];
+  const pairSheet = pairing && <SupersetSheet it={it} session={session} onClose={() => setPairing(false)} />;
 
   const swapSheet = swapping && <SwapSheet it={it} session={session} updItem={updItem} onClose={() => setSwapping(false)} />;
 
@@ -640,7 +680,8 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
                 )}
                 <div className="btn-row">
                   <button className="mini" onClick={() => setEditing(null)}>Done</button>
-                  <button className="mini danger-mini" onClick={() => dropSet(i)}>Remove set</button>
+                  <button className="mini" onClick={() => dropSet(i)}>Not done yet</button>
+                  <button className="mini danger-mini" onClick={() => removeLogged(i)}>Remove set</button>
                 </div>
               </div>
             )}
@@ -677,21 +718,83 @@ function ExerciseCard({ it, session, updItem, onRemove, open: isOpen, onToggle }
         )}
       </ol>
       <div className="ex-actions">
-        {doneAll && (
-          <button className="mini" onClick={() => updItem(it.key, (x) => ({ ...x, sets: x.sets + 1 }))}><Icon name="plus" size={14} /> Add a set</button>
-        )}
+        <SetCount n={it.sets} name={it.name} onChange={addSets} />
+        <button className={`mini ss-btn${it.ss ? ' on' : ''}`} onClick={() => setPairing(true)} aria-label={it.ss ? `Superset with ${partners.map((x) => x.name).join(' and ')}. Change it` : `Make ${it.name} a superset`}>
+          <Icon name="link" size={14} /> Superset{it.ss ? ` ${it.ss}` : ''}
+        </button>
         {!doneAll && (
           <button className="mini" aria-label={`Swap ${it.name}`} onClick={() => setSwapping(true)}><Icon name="swap" size={14} /> Swap</button>
         )}
         <button className="mini danger-mini" aria-label={`Remove ${it.name}`} onClick={onRemove}><Icon name="trash" size={14} /> Remove</button>
       </div>
       {swapSheet}
+      {pairSheet}
     </section>
   );
 }
 
 /** How many dumbbells an item uses (for "lb each"). */
 const eqN = (it) => (equipFor(it.ex) || { n: 1 }).n;
+
+/** Changes a workout's items from outside a render (toast buttons), working from what's saved now. */
+const editItems = (id, fn) => {
+  const cur = get(id);
+  if (cur) patch(id, { items: fn(cur.items || []) });
+};
+
+/* ---------- Supersets mid-workout ---------- */
+
+function SupersetSheet({ it, session, onClose }) {
+  const items = session.items || [];
+  const isIt = (x) => x.key === it.key;
+  const with_ = it.ss ? items.filter((x) => x.ss === it.ss && !isIt(x)) : [];
+  const others = items.filter((x) => !isIt(x) && !x.skipped && (x.log || []).length < x.sets && !with_.includes(x));
+  const day = dayLabel(session.day);
+
+  const save = (next, text) => {
+    patch(session.id, { items: next });
+    haptic('tick');
+    toast(text, {
+      label: `Do this every ${day}`,
+      run: () => {
+        keepSupersets(get(SETTINGS_ID) || {}, session.day, next);
+        toast(`Saved for every ${day}`);
+      },
+    });
+    onClose();
+  };
+
+  return (
+    <Sheet title="Superset" onClose={onClose}>
+      {it.ss ? (
+        <>
+          <p className="sheet-sub"><b className="ink">{it.name}</b> is back to back with {with_.map((x) => x.name).join(' and ')}.</p>
+          <button className="btn wide ghost ss-split" onClick={() => save(unlink(items, isIt), 'Superset split')}>
+            {with_.length > 1 ? `Take ${it.name} out` : 'Split up this superset'}
+          </button>
+          {others.length > 0 && <h3 className="sub-h">Or add another exercise to it</h3>}
+        </>
+      ) : (
+        <p className="sheet-sub">Pick what to do back to back with <b className="ink">{it.name}</b>. They’ll sit next to each other in the workout.</p>
+      )}
+      <ul className="rows swap-list">
+        {others.length === 0 && !it.ss && <li className="row muted">No other exercises left today.</li>}
+        {others.map((x) => (
+          <li key={x.key} className="row">
+            <button
+              className="task-open row-title swap-opt"
+              onClick={() => save(it.ss ? link(items, (y) => y.key === x.key, isIt) : link(items, isIt, (y) => y.key === x.key), 'Superset made')}
+            >
+              <b>{x.name}</b>
+              <span className="muted small">{rx(x)}{x.ss ? ` · in superset ${x.ss}${it.ss ? ', moves to this one' : ', joins it'}` : ''}</span>
+            </button>
+            <Icon name="link" size={16} />
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
 
 /* ---------- Adding an exercise mid-workout ---------- */
 

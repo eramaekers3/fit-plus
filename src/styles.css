@@ -1596,6 +1596,30 @@ body { overflow-x: clip; }
 .sheet, .live { overflow-x: hidden; }
 .workout-card .day-seg { margin: 2px 0 10px; }
 
+/* ---------- Sets and supersets ---------- */
+.toast.has-action { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; }
+.toast-action { padding: 7px 13px; border: 0; border-radius: 999px; background: var(--sun); color: var(--sun-ink); font-weight: 700; }
+.set-ct { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--pill, 9px); background: var(--raised); }
+.set-ct button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; border: 0; border-radius: var(--pill, 7px); background: none; color: var(--ink); }
+.set-ct button:active:not(:disabled) { background: var(--line); }
+.set-ct button:disabled { opacity: 0.3; }
+.set-ct b { min-width: 46px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.set-ct small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.ss-btn.on { border-color: var(--sun); }
+.ex-actions .ss-btn { margin-right: auto; }
+.ss-split { margin: 0 0 6px; }
+.de-open { display: flex; margin: 10px auto 0; }
+.de-list { list-style: none; margin: 0; padding: 0; }
+.de-list > li:not(.de-join) { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 50px; padding: 6px 6px 6px 12px; border-radius: 12px; background: var(--raised); }
+.de-list .set-ct { flex: none; background: none; border-color: transparent; }
+.de-name { min-width: 0; font-weight: 600; line-height: 1.25; }
+.de-name small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.de-name small:empty { display: none; }
+.de-join { position: relative; display: flex; justify-content: flex-start; padding-left: 12px; height: 34px; align-items: center; }
+.de-join button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 44px; height: 26px; padding: 0 10px; border: 1px dashed var(--line); border-radius: 999px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.de-join button::after { content: ''; position: absolute; inset: 0 40% 0 0; } /* easier to hit than it looks */
+.de-join button.on { border: 0; background: var(--sun); color: var(--sun-ink); }
+
 /* ---------- Pinned to the screen ---------- */
 /* In the home-screen app (.home-screen, set in lib/viewport.js), the menu and everything else that stays put is placed on .app (exactly one
    screen tall, and never scrolled) instead of using position: fixed. iPhone can leave its fixed

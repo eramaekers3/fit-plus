@@ -581,3 +581,9 @@
 .arrange-list .grip { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--dim); touch-action: none; cursor: grab; }
 .arrange-list .grip .icon { fill: currentColor; stroke: none; }
 [data-skin] .sheet .row-title > b + .muted { display: block; }
+[data-skin] .set-ct { border-color: transparent; }
+[data-skin] .set-ct button { width: 38px; }
+[data-skin] .set-ct b, [data-skin] .set-ct small { font-weight: 500; }
+[data-skin] .ss-btn.on { background: color-mix(in srgb, var(--sun) 32%, var(--raised)); }
+[data-skin] .de-list > li:not(.de-join) { border-radius: var(--ctl); }
+[data-skin='mist'][data-mode='light'] .sheet .de-list > li:not(.de-join) { box-shadow: 0 0 0 1px var(--line); }

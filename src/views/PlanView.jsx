@@ -9,6 +9,7 @@ import { rx, splitRx } from './TrainView.jsx';
 import { StartCard } from './TodayView.jsx';
 import { Icon, Sheet } from '../components/ui.jsx';
 import { useSkin } from '../lib/theme.js';
+import DayEditor from '../components/DayEditor.jsx';
 import CardStack from '../components/CardStack.jsx';
 import { toast } from '../lib/toast.js';
 import { haptic } from '../lib/haptics.js';
@@ -130,10 +131,13 @@ function DayCard({ day }) {
   const today = todayISO();
   const plan = useMemo(() => prescribe({ day, date: today, sessions, settings: s }), [day, today, sessions, s]);
   const skin = useSkin();
+  const [editing, setEditing] = useState(false);
+  const edit = <button className="mini" onClick={() => setEditing(true)} aria-label={`Edit sets and supersets for ${dayLabel(day)}`}>Edit</button>;
+  const editor = editing && <DayEditor day={day} onClose={() => setEditing(false)} />;
   if (skin) {
     return (
       <section className="card">
-        <div className="card-head"><h2>{DAYS[day].short}</h2><span className="meta">{dayLabel(day)} · next time</span></div>
+        <div className="card-head"><h2>{DAYS[day].short}</h2><span className="meta">{dayLabel(day)}</span>{edit}</div>
         <ol className="tp-list">
           {plan.items.map((it) => {
             const [sets, load] = splitRx(it);
@@ -147,12 +151,13 @@ function DayCard({ day }) {
             );
           })}
         </ol>
+        {editor}
       </section>
     );
   }
   return (
     <section className="card">
-      <div className="card-head"><h2>{dayLabel(day)} · {DAYS[day].short}</h2><span className="meta">next time</span></div>
+      <div className="card-head"><h2>{dayLabel(day)} · {DAYS[day].short}</h2><span className="meta">next time</span>{edit}</div>
       <p className="card-sub">{DAYS[day].name}</p>
       <ul className="rows">
         {plan.items.map((it) => (
@@ -166,6 +171,7 @@ function DayCard({ day }) {
           </li>
         ))}
       </ul>
+      {editor}
     </section>
   );
 }

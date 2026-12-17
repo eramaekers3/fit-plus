@@ -186,6 +186,7 @@ export const DEFAULT_SETTINGS = {
   habitTimes: true, // plan lifts at the time you usually start them on that weekday (see liftHabits)
   liftDays: [1, 3, 4, 5], // days you can lift (1 = Mon … 7 = Sun), used by the week plan
   bballDays: [6], // days you usually play basketball
+  dayEdits: {}, // your sets and supersets for each lift day (see lib/dayedits.js)
   swaps: {}, // { exerciseId: alternativeId } chosen in Plan
   where: 'gym', // 'gym' (campus rec) or 'home' (home gym); picked on Train, used for the next workout you start
   nextWeights: {}, // { exerciseId: lb } a weight you set by hand for the next time it comes up

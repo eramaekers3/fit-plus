@@ -9,7 +9,7 @@ export function toast(text, action = null) {
   current = { text, action, key: Date.now() };
   listeners.forEach((l) => l());
   clearTimeout(timer);
-  timer = setTimeout(dismissToast, action ? 4000 : 1800);
+  timer = setTimeout(dismissToast, action ? 6000 : 1800);
 }
 
 export function dismissToast() {

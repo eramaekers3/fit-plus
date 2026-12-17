@@ -161,7 +161,7 @@ function WorkoutCard() {
       </section>
     );
   }
-  const main = preview.items.find((it) => it.kind === 'main') || preview.items.find((it, i) => DAYS[day].slots[i].main) || preview.items[1];
+  const main = preview.items.find((it) => it.kind === 'main') || preview.items.find((it) => DAYS[day].slots.some((sl) => sl.main && sl.ex === it.slot)) || preview.items[1];
   return (
     <section className="card workout-card">
       <div className="card-head">

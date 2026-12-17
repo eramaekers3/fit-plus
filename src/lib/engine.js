@@ -9,6 +9,7 @@
 
 import { EXERCISES, HOME, DAYS, dayIds, PHASES, MUSCLES, LEG_MUSCLES, muscleName, exName, CARDIO_TYPES, EQUIP, equipFor, itemEq, eqName, eqInc, FOCUS, focusOf, FOCUS_REPS } from './program.js';
 import { parse, addDays, weekStart } from './dates.js';
+import { tidy } from './supersets.js';
 
 /* ---------- Small helpers ---------- */
 const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
@@ -147,6 +148,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
   const swaps = settings.swaps || {};
   const homeSwaps = settings.homeSwaps || {};
   const nextW = settings.nextWeights || {};
+  const edits = (settings.dayEdits || {})[day] || {}; // your own sets and supersets (see dayedits.js)
 
   // The last finished session's back rating, if it was over 3/10.
   const prior = done(sessions).filter((x) => x.date < date || (x.date === date && x.finishedAt)).sort(byDateDesc)[0];
@@ -195,6 +197,8 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
       lo = slot.lo;
       hi = slot.hi;
     }
+
+    sets = Math.max(1, sets + ((edits.sets || {})[slot.ex] || 0));
 
     let rir = kind === 'main' ? 2 : kind === 'acc' ? 1 : null;
     let mult = 1;
@@ -265,7 +269,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
       mult,
       rir,
       rest: slot.rest,
-      ss: slot.ss || null,
+      ss: (edits.ss && slot.ex in edits.ss ? edits.ss[slot.ex] : slot.ss) || null,
       perSide: !!ex.perSide,
       measure: ex.measure || 'Height',
       jumpW: !!ex.jumpW,
@@ -284,7 +288,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
 
   addFocus({ focus: focusOf(check.focus), items, notes, day, date, sessions, s, lowback, deload, minimal, home, swaps, nextW });
 
-  return { week: wk.week, block: wk.block, phase, deload, items, notes };
+  return { week: wk.week, block: wk.block, phase, deload, items: tidy(items), notes };
 }
 
 /**
@@ -319,7 +323,7 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
           soreSkip = true;
           continue;
         }
-        it.sets = Math.min(5, it.sets + 1);
+        it.sets = Math.max(it.sets, Math.min(5, it.sets + 1));
         it.why.push(`Focus: one more set for ${name}`);
         boosted.push(it.name);
       }
