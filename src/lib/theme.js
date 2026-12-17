@@ -116,16 +116,16 @@ export function useTheme() {
     if (look === 'classic') delete d.skin;
     else d.skin = look;
     Object.assign(d, { mode, spacing, corners, backdrop, tabnames: tabNames ? 'on' : 'off' });
-    // Read by index.html before the app loads, so the loading screen matches.
+    // Read by index.html before the app loads, so the loading screen matches (colors and font too).
     try {
-      localStorage.setItem('fitplus.look', JSON.stringify({ look, mode }));
+      localStorage.setItem('fitplus.look', JSON.stringify({ look, mode, accent: accentTokens(accent || ACCENTS[0].hex).accent, font: fontById(headingFont) }));
     } catch {
       /* private browsing */
     }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = (BAR[look] || BAR.mist)[mode];
     if (look !== 'classic') loadFonts([fontById('geist')], 'font-geist');
-  }, [look, mode, spacing, corners, backdrop, tabNames]);
+  }, [look, mode, spacing, corners, backdrop, tabNames, accent, headingFont]);
   useEffect(() => {
     const t = accentTokens(accent || ACCENTS[0].hex);
     const root = document.documentElement.style;

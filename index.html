@@ -38,7 +38,7 @@
         background: radial-gradient(circle, var(--h) 0%, transparent 62%); opacity: 0; animation: spGlow 1.4s 0.4s cubic-bezier(0.22, 1, 0.36, 1) both, spGlowBeat 1.6s 1.8s ease-in-out infinite;
       }
       #splash .sp-mark { position: relative; width: 118px; height: 118px; }
-      #splash .sp-mark svg { position: absolute; inset: 0; overflow: visible; }
+      #splash .sp-mark > svg { position: absolute; inset: 0; overflow: visible; }
       #splash .sp-trace path { fill: none; stroke: var(--h); stroke-width: 16; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 10px var(--h)); }
       #splash .sp-trace .t-body { animation: spTrace 0.9s cubic-bezier(0.65, 0, 0.35, 1) both, spFade 0.6s 0.75s ease-out both; }
       #splash .sp-trace .t-plus { stroke-width: 12; animation: spTrace 0.6s 0.55s cubic-bezier(0.65, 0, 0.35, 1) both, spFade 0.6s 1s ease-out both; }
@@ -69,7 +69,50 @@
       @keyframes spWarp { from { transform: none; filter: none; } to { transform: scale(1.5); opacity: 0; filter: blur(6px); } }
       @keyframes spFlash { from { opacity: 0.2; } to { opacity: 0; transform: scale(1.6); } }
       @keyframes spAway { to { opacity: 0; transform: translateY(14px); filter: blur(2px); } }
+      /* ---------- Mist and Glow: the opening leads into Today's workout card ----------
+         Mist: a workout's sets rise as bars, the main lift in your accent, then slide together into the dumbbell.
+         Glow: the same sets light up around a dial and the dumbbell fades in at its center. */
+      [data-skin] #splash { --a: var(--accent, #7fdca0); --bar: rgba(255, 255, 255, 0.26); color: #f3f3f0; }
+      [data-skin='mist'] #splash { background: radial-gradient(300px 300px at 0 26%, #2d5a4199, transparent), radial-gradient(300px 320px at 104% 60%, #5a403099, transparent), #1b1f20; }
+      [data-skin='glow'] #splash { background: radial-gradient(330px 270px at 50% 44%, color-mix(in srgb, var(--a) 24%, transparent), transparent), #171513; }
+      [data-skin][data-mode='light'] #splash { --bar: rgba(21, 24, 28, 0.2); color: #15181c; }
+      [data-skin='mist'][data-mode='light'] #splash { background: radial-gradient(300px 300px at 0 26%, #b5dfbaaa, transparent), radial-gradient(300px 320px at 104% 60%, #f3d3b8aa, transparent), #e6e8e7; }
+      [data-skin='glow'][data-mode='light'] #splash { background: radial-gradient(330px 270px at 50% 44%, color-mix(in srgb, var(--a) 40%, transparent), transparent), #f7f7f5; }
+      [data-skin] #splash::after { opacity: 0.05; }
+      [data-skin] #splash :is(.sp-trace, .sp-plates, .sp-glow) { display: none; }
+      [data-skin] #splash .sp-stage { gap: 26px; }
+      [data-skin] #splash .sp-word { font-family: var(--sp-font, 'Bricolage Grotesque'), 'Avenir Next', system-ui, sans-serif; font-weight: var(--sp-weight, 800); letter-spacing: var(--sp-track, -0.045em); font-size: calc(38px * var(--sp-scale, 1)); }
+      [data-skin] #splash .sp-word b { color: inherit; text-shadow: none; }
+      [data-skin] #splash .lg-body { animation: none; }
+      [data-skin] #splash .lg-plus { animation: spPop 0.5s 1.12s cubic-bezier(0.34, 1.7, 0.64, 1) both; }
+      #splash .sp-bars i { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: var(--t); border-radius: calc(3px / var(--sx)) / calc(3px / var(--sy)); background: var(--h); animation: spRise 0.5s calc(var(--i) * 0.035s) cubic-bezier(0.22, 1.2, 0.36, 1) both, spGather 0.5s calc(0.72s + var(--i) * 0.012s) cubic-bezier(0.6, 0, 0.2, 1) forwards, spFade 0.22s 1.2s linear forwards; }
+      #splash .sp-bars i.m { --bar: var(--a); }
+      [data-skin='mist'] #splash .sp-cam { animation: spFadeIn 0.26s 1.1s linear both; }
+      [data-skin='glow'] #splash .sp-mark { width: 104px; height: 104px; margin: 62px 0 -4px; }
+      [data-skin='glow'] #splash .sp-cam { animation: spSettle 0.8s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+      #splash .sp-mark > .sp-dial { inset: 50% auto auto 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; overflow: visible; }
+      #splash .sp-dial line { stroke: var(--bar); stroke-width: 5; stroke-linecap: round; animation: spLight 0.5s calc(0.03s + var(--i) * 0.03s) ease-out both, spWave 1.7s calc(1.75s + var(--i) * 0.04s) ease-in-out infinite; }
+      /* Still loading after the intro: Mist ticks through your 8 weeks, and light runs around Glow's dial. */
+      #splash .sp-weeks { display: flex; gap: 4px; margin-top: -8px; animation: spFadeIn 0.4s 1.5s ease-out both; }
+      #splash .sp-weeks i { width: 14px; height: 6px; border-radius: 3px; background: var(--bar); animation: spWeek 1.6s calc(1.6s + var(--i) * 0.14s) ease-in-out infinite; }
+      [data-skin='mist'] #splash.out .sp-mark { animation: spLift 0.5s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
+      [data-skin='glow'] #splash.out .sp-dial { animation: spOpen 0.6s cubic-bezier(0.3, 0, 0.3, 1) forwards; }
+      [data-skin='glow'] #splash.out .sp-mark { animation: spLift 0.5s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
+      #splash.out .sp-weeks { opacity: 0; transition: opacity 0.2s; }
+      @keyframes spRise { from { transform: translate(var(--dx), var(--d0)) scale(var(--sx), 0); background: var(--bar); } to { transform: translate(var(--dx), var(--dy)) scale(var(--sx), var(--sy)); background: var(--bar); } }
+      @keyframes spGather { from { transform: translate(var(--dx), var(--dy)) scale(var(--sx), var(--sy)); background: var(--bar); } to { transform: none; background: var(--h); } }
+      @keyframes spPop { from { opacity: 0; transform: scale(0.2) rotate(-90deg); } to { opacity: 1; transform: none; } }
+      @keyframes spSettle { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+      @keyframes spLight { from { opacity: 0; } 45% { opacity: 1; stroke: var(--a); } to { opacity: 1; } }
+      @keyframes spWave { 0%, 45%, 100% { stroke: var(--bar); } 18% { stroke: var(--a); } }
+      @keyframes spWeek { 0%, 60%, 100% { background: var(--bar); } 25% { background: var(--a); } }
+      @keyframes spLift { to { opacity: 0; transform: translateY(-34px) scale(0.94); } }
+      @keyframes spOpen { to { opacity: 0; transform: scale(1.3); } }
+      #splash .sp-dial line.m { stroke: var(--a); filter: drop-shadow(0 0 5px var(--a)); animation: spLightM 0.5s calc(0.03s + var(--i) * 0.03s) ease-out both; }
+      @keyframes spLightM { from { opacity: 0; } to { opacity: 1; } }
+
       @media (prefers-reduced-motion: reduce) {
+        #splash .sp-bars { display: none; }
         #splash *, #splash *::before { animation: none !important; }
         #splash .sp-trace, #splash .sp-glow { opacity: 0.16; }
         #splash { transition: opacity 0.25s !important; }
@@ -84,6 +127,21 @@
           if (/^#[0-9a-f]{6}$/i.test(c || '')) document.documentElement.style.setProperty('--logo', c);
           var o = JSON.parse(localStorage.getItem('fitplus.look') || '{}');
           if (o.look !== 'classic') document.documentElement.dataset.skin = o.look || 'mist';
+          var st = document.documentElement.style;
+          if (/^#[0-9a-f]{6}$/i.test(o.accent || '')) st.setProperty('--accent', o.accent);
+          if (o.font) {
+            st.setProperty('--sp-font', o.font.family);
+            st.setProperty('--sp-weight', o.font.weight);
+            st.setProperty('--sp-track', o.font.tracking);
+            st.setProperty('--sp-scale', o.font.scale || 1);
+            if (o.font.id !== 'bricolage' && /^[\w+:,.@]+$/.test(o.font.query)) {
+              var l = document.createElement('link');
+              l.id = 'font-' + o.font.id; // the app looks for this id, so the font only loads once
+              l.rel = 'stylesheet';
+              l.href = 'https://fonts.googleapis.com/css2?family=' + o.font.query + '&display=swap';
+              document.head.appendChild(l);
+            }
+          }
           document.documentElement.dataset.mode = o.mode || 'dark';
         } catch (e) {}
         var start = Date.now();
@@ -112,6 +170,37 @@
         <div class="sp-plates"><i style="--i:0;--s:1"></i><i style="--i:1;--s:2"></i><i style="--i:2;--s:3"></i><u></u><i style="--i:3;--s:3"></i><i style="--i:4;--s:2"></i><i style="--i:5;--s:1"></i></div>
       </div>
     </div>
+    <script>
+      // The pieces for Mist and Glow. The first 3 marks are jumps, the next 4 the main lift, like the workout card.
+      (function () {
+        var skin = document.documentElement.dataset.skin, stage = document.querySelector('.sp-stage'), mark = stage.querySelector('.sp-mark'), h = '', i;
+        if (!skin) return;
+        if (skin === 'mist') {
+          // Where each bar ends up: [left, top, width, height] of the dumbbell's plates and handle, in px.
+          var end = [[3.6, 35.4, 11.8, 47.2], [15.4, 26.1, 13, 65.8]];
+          for (i = 0; i < 7; i++) end.push([28.4 + i * 8.51, 54.3, 9.2, 9.3]);
+          end.push([88, 26.1, 13, 65.8], [101.1, 35.4, 11.8, 47.2]);
+          end.forEach(function (e, k) {
+            var main = k > 2 && k < 7, tall = k < 3 ? 34 : main ? 92 : 54, x = 59 + (k - 5) * 17 + (k < 3 ? -7 : k > 6 ? 7 : 0), cy = e[1] + e[3] / 2, base = 105;
+            h += '<i class="' + (main ? 'm' : '') + '" style="--i:' + k + ';--x:' + e[0] + 'px;--y:' + e[1] + 'px;--w:' + e[2] + 'px;--t:' + e[3] + 'px;--dx:' + (x - e[0] - e[2] / 2) + 'px;--dy:' + (base - tall / 2 - cy) + 'px;--d0:' + (base - cy) + 'px;--sx:' + 12 / e[2] + ';--sy:' + tall / e[3] + '"></i>';
+          });
+          mark.insertAdjacentHTML('afterbegin', '<div class="sp-bars">' + h + '</div>');
+        } else {
+          var sets = [3, 3, 4, 3, 3, 3, 3, 3], at = 0, n = 0, total = 25 + 0.9 * 7;
+          sets.forEach(function (c, g) {
+            for (i = 0; i < c; i++, at++, n++) {
+              var a = Math.PI * (1.08 - (1.16 * (at + 0.5)) / total), r0 = g === 2 ? 112 : 120, r1 = g === 2 ? 142 : 135;
+              h += '<line class="' + (g === 2 ? 'm' : '') + '" style="--i:' + n + '" x1="' + (150 + r0 * Math.cos(a)) + '" y1="' + (150 - r0 * Math.sin(a)) + '" x2="' + (150 + r1 * Math.cos(a)) + '" y2="' + (150 - r1 * Math.sin(a)) + '"/>';
+            }
+            at += 0.9;
+          });
+          mark.insertAdjacentHTML('afterbegin', '<svg class="sp-dial" viewBox="0 0 300 300">' + h + '</svg>');
+        }
+        if (skin !== 'mist') return; // Glow's dial keeps moving on its own
+        for (h = '', i = 0; i < 8; i++) h += '<i style="--i:' + i + '"></i>';
+        stage.insertAdjacentHTML('beforeend', '<div class="sp-weeks">' + h + '</div>');
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
