@@ -81,6 +81,11 @@ Change them during a workout (under each exercise) or for good in Plan or Train 
 `dayEdits` setting (`src/lib/dayedits.js`) and `prescribe` applies them before deloads and soreness, so those still cut
 from your numbers. `src/lib/supersets.js` has the pairing rules.
 
+### Time left
+
+`src/lib/pace.js` estimates it from when each set was logged in your last 16 workouts: the usual time between sets for each
+exercise, leaning on its planned rest until there's enough history, plus your usual warm-up.
+
 ## Run it on your computer
 
 ```bash

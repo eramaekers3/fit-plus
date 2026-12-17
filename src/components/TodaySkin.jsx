@@ -12,6 +12,7 @@ import { AdaptiveSheet, LibrarySheet, RoutinePlayer } from './Routines.jsx';
 import { WorkoutShape } from './WorkoutShape.jsx';
 import { Spark } from './Charts.jsx';
 import { CountUp, Icon } from './ui.jsx';
+import { useTimeLeft, useWorkoutLength } from '../lib/pace.js';
 import { haptic } from '../lib/haptics.js';
 import { cheer } from '../lib/cheer.js';
 
@@ -51,12 +52,15 @@ export function WorkoutHero() {
   const home = s.where === 'home';
   const preview = useMemo(() => (day ? prescribe({ day, date: today, sessions, settings: s, home }) : null), [day, today, sessions, s, home]);
 
+  const length = useWorkoutLength(preview && preview.items);
+  const time = useTimeLeft(open);
+
   if (open) {
     const total = (open.items || []).filter((it) => !it.skipped).reduce((t, it) => t + it.sets, 0);
     const sets = setsIn(open);
     return (
       <section className="card wh live">
-        <div className="wh-top"><span className="live-dot">In progress</span><span>{dayLabel(open.day)}</span></div>
+        <div className="wh-top"><span className="live-dot">In progress</span><span>{time ? `About ${time.left} left` : dayLabel(open.day)}</span></div>
         {open.status === 'check' ? (
           <div className="ws-text"><b className="wh-title">{DAYS[open.day].short}</b><span className="wh-sub">Body check not finished yet</span></div>
         ) : (
@@ -98,7 +102,7 @@ export function WorkoutHero() {
   return (
     <section className="card wh">
       <div className="wh-top">
-        <span>Up next</span>
+        <span>Up next · about {length}</span>
         <button className="wh-where" onClick={() => { saveSettings({ where: home ? 'gym' : 'home' }); haptic('tick'); }} aria-label={`Lifting at ${home ? 'home' : 'the gym'}. Tap to change`}>
           {home ? 'Home' : 'Gym'} <Icon name="swap" size={14} />
         </button>

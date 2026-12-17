@@ -1596,6 +1596,7 @@ body { overflow-x: clip; }
 .sheet, .live { overflow-x: hidden; }
 .workout-card .day-seg { margin: 2px 0 10px; }
 
+.time-left { margin: -8px 0 0; }
 /* ---------- Sets and supersets ---------- */
 .toast.has-action { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; }
 .toast-action { padding: 7px 13px; border: 0; border-radius: 999px; background: var(--sun); color: var(--sun-ink); font-weight: 700; }

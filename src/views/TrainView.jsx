@@ -6,6 +6,7 @@ import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName,
 import { todayISO, addDays, fmt } from '../lib/dates.js';
 import { newId } from '../lib/ids.js';
 import { startRest, stopRest } from '../lib/rest.js';
+import { useTimeLeft, useWorkoutLength } from '../lib/pace.js';
 import { haptic } from '../lib/haptics.js';
 import { scrollToTop } from '../lib/scroller.js';
 import { cheer } from '../lib/cheer.js';
@@ -63,6 +64,7 @@ function Picker() {
   const home = s.where === 'home';
   const preview = useMemo(() => prescribe({ day, date: today, sessions, settings: s, home }), [day, today, sessions, s, home]);
   const skin = useSkin();
+  const length = useWorkoutLength(preview.items);
   const [editing, setEditing] = useState(false);
   const editor = editing && <DayEditor day={day} onClose={() => setEditing(false)} />;
   const start = () => startSession(day, sessions, cardio, home);
@@ -93,7 +95,7 @@ function Picker() {
         <section className="card tp">
           <WorkoutShape items={preview.items}>
             <b className="wh-num">{preview.items.filter((it) => !it.skipped).reduce((t, it) => t + it.sets, 0)}<small> sets</small></b>
-            <span className="wh-sub">{preview.items.length} exercises, about 60 min</span>
+            <span className="wh-sub">{preview.items.length} exercises, about {length}</span>
           </WorkoutShape>
           <button className="btn wide big-btn" onClick={start}>Start {dayLabel(day)}{home ? ' at home' : ''}</button>
           <p className="muted small center-text">First a quick body check; the workout adjusts to it.</p>
@@ -152,7 +154,7 @@ function Picker() {
         <div className="card-head">
           <h2>{DAYS[day].short}{home ? ' · home' : ''}</h2>
           <button className="mini" onClick={() => setEditing(true)} aria-label={`Edit sets and supersets for ${dayLabel(day)}`}>Edit</button>
-          <span className="meta">~60 min</span>
+          <span className="meta">~{length}</span>
         </div>
         <ul className="rows preview-rows">
           {preview.items.map((it) => (
@@ -329,6 +331,7 @@ function BodyCheck({ session }) {
 
 function Workout({ session }) {
   const skin = useSkin();
+  const time = useTimeLeft(session);
   const [finishing, setFinishing] = useState(false);
   const [warmOpen, setWarmOpen] = useState(() => !Object.keys(session.warm || {}).length);
   const [warmSheet, setWarmSheet] = useState(null); // 'adapt' | 'pick'
@@ -375,6 +378,7 @@ function Workout({ session }) {
           <WorkoutShape items={items} live>
             <b className="wh-title">{DAYS[session.day].short}</b>
             <span className="wh-num">{doneSets}<small> of {totalSets} sets</small></span>
+            {time && <span className="wh-sub">~{time.left} left · done near {time.at}</span>}
           </WorkoutShape>
         </section>
       ) : (
@@ -393,6 +397,7 @@ function Workout({ session }) {
         </div>
       </header>
       <div className="progress-line" aria-hidden="true"><i style={{ width: `${totalSets ? (doneSets / totalSets) * 100 : 0}%` }} /></div>
+      {time && <p className="muted small time-left">~{time.left} left · done near {time.at}</p>}
       </>
       )}
 

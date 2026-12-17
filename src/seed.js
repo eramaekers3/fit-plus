@@ -39,6 +39,13 @@ export function seed() {
       });
       return { ...it, log };
     });
+    // When each set was logged: after a warm-up, about its rest plus the lifting apart (supersets alternate).
+    let t = new Date(`${date}T17:05:00`).getTime() + 9 * 60000;
+    let k = 0;
+    const groups = items.filter((it) => it.log.length).reduce((g, it) => (it.ss && g.length && g.at(-1)[0].ss === it.ss ? g.at(-1).push(it) : g.push([it]), g), []);
+    for (const g of groups)
+      for (let i = 0; g.some((it) => it.log[i]); i++)
+        for (const it of g) if (it.log[i]) it.log[i].at = new Date((t += (it.rest * 0.75 + 30 + ((k++ * 7) % 20)) * 1000)).toISOString();
     const s = {
       id: idFor(`sample-session-${date}`),
       sample: true,
@@ -56,7 +63,7 @@ export function seed() {
       backPain: off === 7 ? 4 : Math.round(rand() * 2),
       trigger: off === 7 ? 'trapbar' : '',
       startedAt: `${date}T17:05:00`,
-      finishedAt: `${date}T18:02:00`,
+      finishedAt: new Date(t + 60000).toISOString(),
       prs: [],
     };
     sessions.push(s);

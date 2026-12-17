@@ -16,6 +16,7 @@ import { SkinHead, WorkoutHero, WeekCols, ProteinSkin, WeightSkin, VertSkin, Str
 import { CountUp, Icon, Ring } from '../components/ui.jsx';
 import { useSkin } from '../lib/theme.js';
 import { todayCards } from '../lib/homeCards.js';
+import { useTimeLeft, useWorkoutLength } from '../lib/pace.js';
 import { haptic } from '../lib/haptics.js';
 import { cheer } from '../lib/cheer.js';
 
@@ -129,13 +130,16 @@ function WorkoutCard() {
   const day = pick && left.includes(pick) ? pick : nd.next;
   const preview = useMemo(() => (day ? prescribe({ day, date: today, sessions, settings: s, home: s.where === 'home' }) : null), [day, today, sessions, s]);
 
+  const length = useWorkoutLength(preview && preview.items);
+  const time = useTimeLeft(open);
+
   if (open) {
     const sets = (open.items || []).reduce((t, it) => t + (it.log || []).length, 0);
     return (
       <section className="card workout-card live">
         <div className="card-head"><h2>Workout</h2><span className="meta live-dot">In progress</span></div>
         <p className="big-line">{dayLabel(open.day)} · {DAYS[open.day].short}</p>
-        <p className="muted small">{open.status === 'check' ? 'Body check not finished yet.' : `${sets} sets logged.`}</p>
+        <p className="muted small">{open.status === 'check' ? 'Body check not finished yet.' : `${sets} sets logged.${time ? ` About ${time.left} left.` : ''}`}</p>
         <button className="btn wide" onClick={() => goTab('train')}>Continue</button>
       </section>
     );
@@ -166,7 +170,7 @@ function WorkoutCard() {
     <section className="card workout-card">
       <div className="card-head">
         <h2>Up next</h2>
-        <span className="meta">{nd.count}/{nd.total} this week</span>
+        <span className="meta">~{length} · {nd.count}/{nd.total} this week</span>
       </div>
       {left.length > 1 && (
         <div className={`seg day-seg n${left.length}`} role="group" aria-label="Lift day">
