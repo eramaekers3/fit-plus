@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { get, put, patch, remove, useSettings, saveSettings, SETTINGS_ID } from '../store.js';
 import { useSessions, useCardio, useOpenSession } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions, focusNudge, addedItem } from '../lib/engine.js';
@@ -8,7 +8,7 @@ import { newId } from '../lib/ids.js';
 import { startRest, stopRest } from '../lib/rest.js';
 import { useTimeLeft, useWorkoutLength } from '../lib/pace.js';
 import { haptic } from '../lib/haptics.js';
-import { scrollToTop } from '../lib/scroller.js';
+import { scrollToTop, scrollByY } from '../lib/scroller.js';
 import { cheer } from '../lib/cheer.js';
 import { toast } from '../lib/toast.js';
 import { open } from '../lib/open.js';
@@ -333,12 +333,31 @@ function Workout({ session }) {
   const skin = useSkin();
   const time = useTimeLeft(session);
   const [finishing, setFinishing] = useState(false);
-  const [warmOpen, setWarmOpen] = useState(() => !Object.keys(session.warm || {}).length);
   const [warmSheet, setWarmSheet] = useState(null); // 'adapt' | 'pick'
   const items = session.items || [];
   const doneSets = items.reduce((t, it) => t + (it.log || []).length, 0);
   const totalSets = items.filter((it) => !it.skipped).reduce((t, it) => t + it.sets, 0);
   const warm = session.warm || {};
+
+  // The warm-up starts open and folds itself once you log your first set. Tapping its title overrides that.
+  const started = doneSets > 0;
+  const [warmFresh] = useState(() => !Object.keys(session.warm || {}).length);
+  const [warmPick, setWarmOpen] = useState(null);
+  const warmOpen = warmPick ?? (warmFresh && !started);
+  useEffect(() => setWarmOpen(null), [started]);
+  // Folding it shortens the page above the exercise you're on, so scroll by the same amount to hold your place.
+  const warmCard = useRef(null);
+  const warmWas = useRef({ height: 0, started, auto: false });
+  useLayoutEffect(() => {
+    const was = warmWas.current;
+    const height = warmCard.current.offsetHeight;
+    let auto = started && (was.auto || !was.started); // your first set is in and it hasn't folded yet
+    if (auto && !warmOpen) {
+      if (height < was.height) scrollByY(height - was.height);
+      auto = false;
+    }
+    warmWas.current = { height, started, auto };
+  });
   const warmDone = WARMUP.filter((w) => warm[w.id]).length;
 
   // A guided warm-up ticks the checklist lines it covered (the two ramp-up sets are still yours to do).
@@ -407,7 +426,7 @@ function Workout({ session }) {
         </section>
       )}
 
-      <section className={`card warm-card${warmOpen ? '' : ' shut'}`}>
+      <section ref={warmCard} className={`card warm-card${warmOpen ? '' : ' shut'}`}>
         <div className="card-head" onClick={() => setWarmOpen(!warmOpen)} role="button" tabIndex={0}>
           <h2>Warm-up</h2>
           <span className="meta">{warmDone === WARMUP.length ? 'Done ✓' : `${warmDone}/${WARMUP.length} · ~10 min`}</span>

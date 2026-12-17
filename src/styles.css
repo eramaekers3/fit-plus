@@ -77,7 +77,7 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
   position: absolute; top: 0; left: 0; right: 0;
   height: 100vh;
   height: 100lvh;
-  overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; -webkit-overflow-scrolling: touch;
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; overflow-anchor: none; -webkit-overflow-scrolling: touch;
 }
 .app-col {
   max-width: 720px;
