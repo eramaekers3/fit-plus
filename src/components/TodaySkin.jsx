@@ -1,7 +1,7 @@
 // Today's cards in Mist and Glow. Classic's are in views/TodayView.jsx; both use the same data.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { saveSettings, useSettings } from '../store.js';
-import { useSessions, useCardio, useFood, useWeighs, useVerts, useOpenSession, useProteinTarget, logProtein } from '../lib/data.js';
+import { useSessions, useCardio, useFood, useWeighs, useVerts, useOpenSession, useProteinTarget, logProtein, saveMeal } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, weekSummary, weightTrend, avg7 } from '../lib/engine.js';
 import { DAYS, dayIds, dayLabel } from '../lib/program.js';
 import { todayISO, addDays, fmt, minToLabel } from '../lib/dates.js';
@@ -15,6 +15,7 @@ import { CountUp, Icon } from './ui.jsx';
 import { useTimeLeft, useWorkoutLength } from '../lib/pace.js';
 import { haptic } from '../lib/haptics.js';
 import { cheer } from '../lib/cheer.js';
+import { toast } from '../lib/toast.js';
 
 const setsIn = (x) => (x.items || []).reduce((t, it) => t + (it.log || []).length, 0);
 
@@ -209,15 +210,73 @@ export function Meals({ list, target }) {
 }
 
 export function MealChips({ meals }) {
+  const [custom, setCustom] = useState(false);
   return (
+    <>
     <div className="mc-row">
       {meals.map((m) => (
         <button key={m.id} className="mc-add" onClick={(e) => { logProtein(m.g, m.name); haptic('success'); cheer(e.currentTarget, { text: `+${m.g} g` }); }} aria-label={`Log ${m.name}, ${m.g} grams`}>
           <b>+{m.g}</b><span>{m.name}</span>
         </button>
       ))}
-      <button className="mc-add other" onClick={() => quickLog('protein')}><b><Icon name="plus" size={18} /></b><span>Other</span></button>
+      <button className="mc-add other" aria-pressed={custom} aria-expanded={custom} onClick={() => { setCustom(!custom); haptic('tick'); }}>
+        <b><Icon name="plus" size={18} /></b><span>{custom ? 'Close' : 'Other'}</span>
+      </button>
     </div>
+    {custom && <CustomProtein onDone={() => setCustom(false)} />}
+    </>
+  );
+}
+
+/** Any amount, right on the card: grams, and what it was if you want to save it for one tap. */
+export function CustomProtein({ onDone }) {
+  const [g, setG] = useState('');
+  const [label, setLabel] = useState('');
+  const [keep, setKeep] = useState(false);
+  const form = useRef(null);
+  // Bring the whole panel into view once the keyboard is up.
+  useEffect(() => {
+    const t = setTimeout(() => form.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 350);
+    return () => clearTimeout(t);
+  }, []);
+  const n = Number(g) || 0;
+  const name = label.trim();
+  const step = (d) => { setG(String(Math.max(0, n + d) || '')); haptic('tick'); };
+  const add = (e) => {
+    e.preventDefault();
+    if (!n) return;
+    logProtein(n, name);
+    if (keep && name) saveMeal(name, n);
+    haptic('success');
+    cheer(e.currentTarget.querySelector('.cp-log') || e.currentTarget, { text: `+${n} g` });
+    toast(keep && name ? `Logged and saved “${name}”` : `${name || 'Protein'}: +${n} g`);
+    onDone();
+  };
+  return (
+    <form className="cp" ref={form} onSubmit={add}>
+      <div className="cp-row">
+        <button type="button" className="cp-step" aria-label="5 grams less" onClick={() => step(-5)} disabled={!n}><Icon name="minus" size={20} /></button>
+        <label className="cp-g">
+          <input inputMode="numeric" pattern="[0-9]*" placeholder="0" value={g} autoFocus aria-label="Grams of protein"
+            onChange={(e) => setG(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+          <span>g</span>
+        </label>
+        <button type="button" className="cp-step" aria-label="5 grams more" onClick={() => step(5)}><Icon name="plus" size={20} /></button>
+      </div>
+      <div className="cp-quick" role="group" aria-label="Amounts">
+        {[10, 15, 20, 30, 40, 50].map((x) => (
+          <button type="button" key={x} aria-pressed={n === x} onClick={() => { setG(String(x)); haptic('tick'); }}>{x}</button>
+        ))}
+      </div>
+      <input className="input cp-what" placeholder="What was it? (optional)" value={label} onChange={(e) => setLabel(e.target.value)} enterKeyHint="done" />
+      {name && (
+        <label className="toggle cp-keep"><span>Save “{name}” for one tap</span><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /></label>
+      )}
+      <div className="cp-go">
+        <button type="button" className="btn ghost" onClick={onDone}>Cancel</button>
+        <button className="btn cp-log" disabled={!n}>{n ? `Log ${n} g` : 'Log'}</button>
+      </div>
+    </form>
   );
 }
 

@@ -8,6 +8,7 @@ import { haptic } from '../lib/haptics.js';
 import { toast } from '../lib/toast.js';
 import { Icon, Sheet } from './ui.jsx';
 import { setPushTimers, clearPushTimers } from '../lib/push.js';
+import { useSkin } from '../lib/theme.js';
 
 const clock = (secs) => {
   const s = Math.max(0, Math.ceil(secs));
@@ -16,6 +17,88 @@ const clock = (secs) => {
 const dur = (secs) => (secs >= 60 ? `${String(Math.round(secs / 30) / 2).replace('.5', '½')} min` : `${secs} sec`);
 export const holdText = (s) => s.reps || (s.sides ? `${dur(s.secs)} each side` : dur(s.secs));
 const KIND = { warm: 'Warm-up', stretch: 'Stretch' };
+const PLURAL = { warm: 'moves', stretch: 'stretches' };
+/** Mist and Glow color a routine by its kind (the same colors as Today's cards); Classic uses each routine's own hue. */
+const kc = (kind) => (kind === 'warm' ? 'k-rt' : 'k-st');
+const minsOf = (items) => Math.max(1, Math.round(routineSecs(items) / 60));
+
+/* ---------- The shape of a routine (Mist and Glow) ---------- */
+
+/** Every hold in order: a two-sided stretch is two holds. */
+const holdsOf = (items) => items.flatMap((s, i) => (s.sides ? [{ i, secs: s.secs }, { i, secs: s.secs }] : [{ i, secs: s.secs }]));
+
+/**
+ * Mist: a bar for every hold, as tall as it is long, grouped by move.
+ * `done`: holds finished; `f`: how far into the next one (the player). Without them it's a preview.
+ */
+export function RoutineBars({ items, done = null, f = 0, mini = false }) {
+  const holds = holdsOf(items);
+  const top = Math.max(...holds.map((h) => h.secs), 1);
+  const live = done != null;
+  return (
+    <div className={`rb${live ? ' live' : ''}${mini ? ' mini' : ''}`} aria-hidden="true">
+      {items.map((s, i) => (
+        <span key={`${s.id}-${i}`} className="rb-x" style={{ flexGrow: s.sides ? 2 : 1 }}>
+          {holds.map((h, k) => (h.i === i ? (
+            <i key={k} className={live && k < done ? 'on' : ''} style={{ height: `${28 + (72 * h.secs) / top}%`, '--f': live && k === done ? f : 0 }} />
+          ) : null))}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Glow: the routine as ticks around a dial, one about every 5 seconds of holding, with a gap between
+ * moves. `full` draws the whole circle (the player); otherwise it's the top half, like the workout card.
+ * `t`: seconds of holding done so far (the player).
+ */
+export function RoutineDial({ items, t = null, full = false, children }) {
+  const holds = holdsOf(items);
+  const ticks = [];
+  holds.forEach((h, k) => {
+    const n = Math.max(2, Math.round(h.secs / 5));
+    for (let j = 0; j < n; j++) ticks.push({ k, i: h.i, from: (h.secs * j) / n, len: h.secs / n, first: j === 0 });
+  });
+  const gap = 1.2; // extra room between moves, in ticks
+  const moves = new Set(holds.map((h) => h.i)).size;
+  const span = ticks.length + gap * Math.max(0, moves - 1);
+  const W = 340, CX = W / 2, CY = full ? W / 2 : 168;
+  const R = full ? [146, 162] : [138, 153];
+  let at = 0;
+  let prev = null;
+  let before = 0; // seconds of holds before this tick's hold
+  const starts = [];
+  holds.reduce((a, h) => (starts.push(a), a + h.secs), 0);
+  const lines = ticks.map((x, n) => {
+    if (prev != null && x.i !== prev) at += gap;
+    prev = x.i;
+    before = starts[x.k];
+    const u = (at + 0.5) / span;
+    at++;
+    const a = full ? Math.PI / 2 - u * 2 * Math.PI : Math.PI * (1 - u);
+    const end = before + x.from + x.len;
+    const on = t != null && t >= end - 0.01;
+    const now = t != null && !on && t > before + x.from;
+    return (
+      <line key={n} className={`${on ? 'on' : ''}${now ? ' now' : ''}`}
+        x1={CX + R[0] * Math.cos(a)} y1={CY - R[0] * Math.sin(a)} x2={CX + R[1] * Math.cos(a)} y2={CY - R[1] * Math.sin(a)} />
+    );
+  });
+  return (
+    <div className={`rd${t != null ? ' live' : ''}${full ? ' full' : ''}`}>
+      <svg viewBox={`0 0 ${W} ${full ? W : 176}`} aria-hidden="true">{lines}</svg>
+      <div className="rd-in">{children}</div>
+    </div>
+  );
+}
+
+/** Whichever fits the look, with the words: Mist puts them above the bars, Glow inside the dial. */
+function RoutineShape({ items, children }) {
+  const skin = useSkin();
+  if (skin === 'glow') return <RoutineDial items={items}>{children}</RoutineDial>;
+  return <><div className="ws-text">{children}</div><RoutineBars items={items} /></>;
+}
 
 /* ---------- The card: build your own, or pick one ---------- */
 
@@ -58,6 +141,7 @@ function AdaptButton({ kind, onClick }) {
 }
 
 function RoutineTiles({ list, onPick }) {
+  const skin = useSkin();
   const groups = [
     ['activity', 'For an activity'],
     ['sore', 'For sore or tight spots'],
@@ -73,6 +157,7 @@ function RoutineTiles({ list, onPick }) {
             <button key={p.id} className="rt-tile" style={{ '--hue': p.hue, '--i': i }} onClick={() => { haptic('tick'); onPick(p); }}>
               <span className="rt-tile-ic"><Icon name={p.icon} size={18} /></span>
               <b>{p.name}</b>
+              {skin && <RoutineBars items={presetItems(p)} mini />}
               <span className="rt-tile-meta">{routineMeta(presetItems(p), p.kind)}</span>
             </button>
           ))}
@@ -100,9 +185,23 @@ export function LibrarySheet({ kind, onClose, onWarmDone, prefillSore }) {
 
 export function RoutineSheet({ routine, onClose, onWarmDone }) {
   const [playing, setPlaying] = useState(false);
+  const skin = useSkin();
   const { kind, items, hue = '#ffcf5c' } = routine;
   return (
     <Sheet title={KIND[kind]} onClose={onClose}>
+      {skin ? (
+        <div className={`rh ${kc(kind)}`} style={{ '--hue': hue }}>
+          <div className="wh-top">
+            <span className="rh-kind"><span className="rh-ic"><Icon name={routine.icon || 'spark'} size={14} /></span>{routine.cat === 'sore' ? 'For sore or tight spots' : 'For an activity'}</span>
+            <span>{items.length} {PLURAL[kind]}</span>
+          </div>
+          <RoutineShape items={items}>
+            <b className="wh-title">{routine.name}</b>
+            <span className="wh-num">{minsOf(items)}<small> min</small></span>
+            <span className="wh-sub">{routine.blurb}</span>
+          </RoutineShape>
+        </div>
+      ) : (
       <div className="rt-hero" style={{ '--hue': hue }}>
         <span className="rt-hero-ic"><Icon name={routine.icon || 'spark'} size={24} /></span>
         <div>
@@ -110,6 +209,7 @@ export function RoutineSheet({ routine, onClose, onWarmDone }) {
           <p>{routine.blurb}</p>
         </div>
       </div>
+      )}
       <RoutineList items={items} kind={kind} />
       <button className="btn wide st-go rt-go" style={{ '--hue': hue }} onClick={() => setPlaying(true)}>
         <Icon name="play" size={18} /> Start · {Math.max(1, Math.round(routineSecs(items) / 60))} min
@@ -188,6 +288,7 @@ export function AdaptiveSheet({ kind: startKind, onClose, prefillSore = null, ac
     }
     haptic('tick');
   };
+  const skin = useSkin();
   const name = kind === 'warm' ? `Your warm-up · ${ACTIVITIES.find((a) => a.id === activity)?.name.toLowerCase()}` : 'Your stretch';
   const hue = kind === 'warm' ? '#ffcf5c' : '#bba9ff';
 
@@ -250,9 +351,16 @@ export function AdaptiveSheet({ kind: startKind, onClose, prefillSore = null, ac
         </div>
       </div>
 
-      <div className="rt-built" style={{ '--hue': hue }}>
+      <div className={`rt-built ${kc(kind)}`} style={{ '--hue': hue }}>
+        {skin && (
+          <RoutineShape items={plan.items}>
+            <b className="wh-title">{kind === 'warm' ? 'Your warm-up' : 'Your stretch'}</b>
+            <span className="wh-num">{minsOf(plan.items)}<small> min</small></span>
+            <span className="wh-sub">{plan.items.length} {PLURAL[kind]}</span>
+          </RoutineShape>
+        )}
         <div className="rt-built-head">
-          <b>{routineMeta(plan.items, kind)}</b>
+          {!skin && <b>{routineMeta(plan.items, kind)}</b>}
           <div className="st-focus">
             {plan.focus.length ? plan.focus.map((f) => <span key={f} className="st-tag">{f}</span>) : <span className="muted small">Nothing rated: a balanced {kind === 'warm' ? 'warm-up' : 'stretch'}</span>}
           </div>
@@ -425,11 +533,78 @@ export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, on
     haptic('tick');
   };
 
+  const skin = useSkin();
   const style = hue ? { '--rc': hue } : undefined;
   const step = steps[at];
   const next = items[step.i + 1];
   const remaining = Math.max(0, total - elapsed);
   const pct = Math.min(1, Math.max(0, 1 - left / step.secs));
+
+  if (skin) {
+    // How much holding is done: whole holds, the one under way, and seconds in.
+    const holdsDone = steps.slice(0, at).filter((x) => x.kind === 'hold').length;
+    const holdSecs = steps.slice(0, at).reduce((t, x) => t + (x.kind === 'hold' ? x.secs : 0), 0);
+    const inHold = step.kind === 'hold' ? step.secs - left : 0;
+    const allDone = holdsOf(items).length;
+    const totalHold = holdsOf(items).reduce((t, h) => t + h.secs, 0);
+    if (finished) {
+      return (
+        <Sheet title={KIND[kind]} onClose={onClose} top>
+          <div className={`rp rp-done ${kc(kind)}`}>
+            {skin === 'glow' ? (
+              <RoutineDial items={items} t={totalHold} full><Icon name={kind === 'warm' ? 'bolt' : 'moon'} size={40} /></RoutineDial>
+            ) : (
+              <RoutineBars items={items} done={allDone} />
+            )}
+            <h2 className="rp-title">Done.</h2>
+            <div className="rp-stats">
+              <span><b>{Math.max(1, Math.round(total / 60))}</b>min</span>
+              <span><b>{items.length}</b>{PLURAL[kind]}</span>
+            </div>
+            <p className="rp-sub">{finishText || (title ? `${title}.` : '')}</p>
+            <button className="btn wide" onClick={onClose}>Close</button>
+          </div>
+        </Sheet>
+      );
+    }
+    const targets = Object.keys(step.s.t || {}).slice(0, 3).map((m) => MUSCLES[m]).filter(Boolean).join(' · ');
+    const time = (
+      <>
+        <span className="rp-time" role="timer" aria-live="off">{clock(left)}</span>
+        {step.s.reps && <span className="rp-reps">{step.s.reps}{step.s.sides ? ' per side' : ''}</span>}
+      </>
+    );
+    return (
+      <Sheet title={title || KIND[kind]} onClose={onClose} top>
+        <div className={`rp ${kc(kind)}${step.kind === 'ready' ? ' ready' : ''}${paused ? ' paused' : ''}`}>
+          <div className="rp-top">
+            <span className="rp-phase">{paused ? 'Paused' : step.label}</span>
+            <span>{step.i + 1} of {items.length}</span>
+          </div>
+          <h2 className="rp-title" key={step.i}>{step.s.name}</h2>
+          {targets && <div className="rp-targets">{targets}</div>}
+          {skin === 'glow' ? (
+            <RoutineDial items={items} t={holdSecs + inHold} full>{time}</RoutineDial>
+          ) : (
+            <>
+              <div className="rp-clock">{time}</div>
+              <RoutineBars items={items} done={holdsDone} f={step.kind === 'hold' ? pct : 0} />
+            </>
+          )}
+          <p className="rp-cue">{step.s.cue}</p>
+          <div className="rp-nav">
+            <button className="rp-round" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Back"><Icon name="left" size={20} /></button>
+            <button className="btn" onClick={toggle}><Icon name={paused ? 'play' : 'pause'} size={18} /> {paused ? 'Resume' : 'Pause'}</button>
+            <button className="rp-round" onClick={() => go(at + 1)} aria-label="Skip"><Icon name="right" size={20} /></button>
+          </div>
+          <p className="rp-next">
+            <span className="rp-up">{next ? <>Next: <b>{next.name}</b></> : 'Last one'}</span>
+            <span>{clock(remaining)} left</span>
+          </p>
+        </div>
+      </Sheet>
+    );
+  }
 
   if (finished) {
     return (

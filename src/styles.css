@@ -1629,3 +1629,26 @@ body { overflow-x: clip; }
 .home-screen body::before, .home-screen body::after { position: absolute !important; inset: 0 0 auto !important; height: 100vh; height: 100lvh; }
 /* While the keyboard is up the menu stays out of the way, rather than riding up on top of it. */
 .kb-open .app > :is(.tabbar, .fab, .deep-pill, .notices, .rest-bar) { visibility: hidden; }
+
+/* ---------- Protein: any amount, right on the card ---------- */
+.add-chip[aria-pressed='true'] .icon, .mc-add.other[aria-pressed='true'] .icon { transform: rotate(45deg); }
+.add-chip .icon, .mc-add.other .icon { transition: transform 0.2s var(--ease-out); }
+.cp { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--raised); animation: cpIn 0.26s var(--ease-out) both; }
+@keyframes cpIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.cp-row { display: flex; align-items: center; gap: 10px; }
+.cp-step { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); }
+.cp-step:active { transform: scale(0.93); }
+.cp-step:disabled { opacity: 0.35; }
+.cp-g { flex: 1; display: flex; align-items: baseline; justify-content: center; gap: 4px; min-width: 0; }
+.cp-g input { width: 3.2ch; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: right; font: var(--display-weight) 46px/1.05 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; outline: none; }
+.cp-g input::placeholder { color: var(--dim); }
+.cp-g span { font-size: 17px; color: var(--muted); }
+.cp-quick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.cp-quick button { min-height: 38px; padding: 0; border: 0; border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cp-quick button[aria-pressed='true'] { background: var(--k-food, var(--sun)); color: var(--on-k, #15181c); }
+.cp-what { width: 100%; }
+.cp-keep { padding: 2px 2px 0; }
+.cp-go { display: flex; gap: 8px; }
+.cp-go .btn { flex: 1; }
+.cp-go .btn.cp-log { flex: 2; }
+@media (prefers-reduced-motion: reduce) { .cp { animation: none; } }

@@ -12,7 +12,7 @@ import { startSession, rx } from './TrainView.jsx';
 import CardStack from '../components/CardStack.jsx';
 import StretchCard from '../components/Stretch.jsx';
 import RoutinesCard from '../components/Routines.jsx';
-import { SkinHead, WorkoutHero, WeekCols, ProteinSkin, WeightSkin, VertSkin, StretchSkin, RoutinesSkin } from '../components/TodaySkin.jsx';
+import { SkinHead, WorkoutHero, WeekCols, CustomProtein, ProteinSkin, WeightSkin, VertSkin, StretchSkin, RoutinesSkin } from '../components/TodaySkin.jsx';
 import { CountUp, Icon, Ring } from '../components/ui.jsx';
 import { useSkin } from '../lib/theme.js';
 import { todayCards } from '../lib/homeCards.js';
@@ -352,6 +352,7 @@ function ProteinCard() {
   const today = todayISO();
   const got = food.filter((f) => f.date === today).reduce((t, f) => t + (Number(f.g) || 0), 0);
   const left = Math.max(0, target - got);
+  const [custom, setCustom] = useState(false);
   return (
     <section className="card protein-card">
       <div className="card-head">
@@ -371,8 +372,9 @@ function ProteinCard() {
             {m.name} <span className="muted">{m.g}g</span>
           </button>
         ))}
-        <button className="chip add-chip" onClick={() => quickLog('protein')}><Icon name="plus" size={13} /> Other</button>
+        <button className="chip add-chip" aria-pressed={custom} aria-expanded={custom} onClick={() => { setCustom(!custom); haptic('tick'); }}><Icon name="plus" size={13} /> {custom ? 'Close' : 'Other'}</button>
       </div>
+      {custom && <CustomProtein onDone={() => setCustom(false)} />}
     </section>
   );
 }
