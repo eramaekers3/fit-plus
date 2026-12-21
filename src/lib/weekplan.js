@@ -3,7 +3,7 @@
 // Rules, from the program:
 //   - 2, 3 or 4 lifts a week (the split in settings), on days you can lift (Mon, Wed, Thu, Fri by
 //     default). Two leg days never go back to back; an upper day (4-day split) can sit next to a lift.
-//     Mon/Wed/Fri preferred. Each needs ~75 min free (warm-up + ~60 min).
+//     Mon/Wed/Fri preferred. Each needs ~60 min free for a quick session (~50 min + getting there), ~90 for a full one.
 //   - Basketball on your basketball days counts as the hard session. With no game left this week and
 //     no hard session logged, a 4 × 4 interval session goes on a free non-lift day.
 //   - Zone 2 fills the non-lift days until you reach your weekly minutes (150): 30–45 min each,
@@ -18,7 +18,7 @@ import { dayIds, dayLabel, legDay } from './program.js';
 import { addDays, weekStart, parse } from './dates.js';
 import { done } from './engine.js';
 
-const LIFT_MIN = 75;
+const LIFT_MINS = { quick: 60, full: 90 };
 const BUFFER = 15;
 
 /** Free windows in a day: [{ start, end }] in minutes, between `from` and `to`. */
@@ -123,6 +123,7 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
   const from = Math.max(6, Number(busy.dayStart) || 7) * 60;
   const to = Math.min(22, Number(busy.dayEnd) || 22) * 60;
   const notes = [];
+  const LIFT_MIN = LIFT_MINS[settings.length === 'full' ? 'full' : 'quick'];
   const habits = settings.habitTimes === false ? {} : liftHabits(sessions, today);
   /** The usual-time slot on a date, if there's a habit for that weekday and it's free. */
   const habitSlot = (d) => {
@@ -196,7 +197,7 @@ export function planWeek({ today, now, busy, sessions, cardio, settings }) {
     const short = remaining.length - best.length;
     notes.push(
       best.length + lifts.length === 0
-        ? 'No ~75-minute gap on a lift day this week. A minimum session (jumps + main lift, ~35 min) still counts.'
+        ? `No ~${LIFT_MIN}-minute gap on a lift day this week. A minimum session (jumps + main lift, ~35 min) still counts.`
         : `Room for ${lifts.length + best.length} of ${ids.length} lifts this week without back-to-back leg days. ${short === 1 ? 'Skip one, or do a minimum session' : 'Do minimum sessions'} where a shorter gap fits.`
     );
   }

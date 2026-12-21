@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { get, put, patch, remove, useSettings, saveSettings, SETTINGS_ID } from '../store.js';
 import { useSessions, useCardio, useOpenSession } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, prsIn, swapItem, setEquip, eqOptions, focusNudge, addedItem } from '../lib/engine.js';
-import { EXERCISES, DAYS, dayIds, MUSCLES, WARMUP, dayLabel, exName, muscleName, swapOptions, EQUIP, eqUnit, equipFor, itemEq, FOCUS, focusOf } from '../lib/program.js';
+import { EXERCISES, DAYS, dayIds, MUSCLES, warmupFor, WARM_MIN, isQuick, dayLabel, exName, muscleName, swapOptions, EQUIP, eqUnit, equipFor, itemEq, FOCUS, focusOf } from '../lib/program.js';
 import { todayISO, addDays, fmt } from '../lib/dates.js';
 import { newId } from '../lib/ids.js';
 import { startRest, stopRest } from '../lib/rest.js';
@@ -30,7 +30,7 @@ export default function TrainView() {
 
 /* ---------- Choosing a day ---------- */
 
-export function startSession(day, sessions, cardio, home = false) {
+export function startSession(day, sessions, cardio, home = false, length = 'quick') {
   const date = todayISO();
   const yesterday = addDays(date, -1);
   const bball = cardio.some((c) => c.date === yesterday && c.type === 'bball');
@@ -43,6 +43,7 @@ export function startSession(day, sessions, cardio, home = false) {
     home: !!home,
     check: { sore: {}, bball, sleep: '' },
     minimal: false,
+    length: length === 'full' ? 'full' : 'quick',
     items: [],
     warm: {},
     createdAt: new Date().toISOString(),
@@ -64,10 +65,21 @@ function Picker() {
   const home = s.where === 'home';
   const preview = useMemo(() => prescribe({ day, date: today, sessions, settings: s, home }), [day, today, sessions, s, home]);
   const skin = useSkin();
-  const length = useWorkoutLength(preview.items);
+  const quick = isQuick(null, s);
+  const length = useWorkoutLength(preview.items, quick);
+  const shown = preview.items.filter((it) => !it.skipped);
+  const optional = preview.items.filter((it) => it.skipped);
+  const lengthSeg = (
+    <div className="seg length-seg" role="group" aria-label="Workout length">
+      {[['quick', 'Quick · ~50 min'], ['full', 'Full']].map(([id, label]) => (
+        <button key={id} aria-pressed={(quick ? 'quick' : 'full') === id} onClick={() => { saveSettings({ length: id }); haptic('tick'); }}>{label}</button>
+      ))}
+    </div>
+  );
+  const optLine = optional.length > 0 && <p className="muted small">Left out of the quick version: {optional.map((it) => it.name.toLowerCase()).join(', ')}. Switch to Full or tap “Do it anyway” mid-workout.</p>;
   const [editing, setEditing] = useState(false);
   const editor = editing && <DayEditor day={day} onClose={() => setEditing(false)} />;
-  const start = () => startSession(day, sessions, cardio, home);
+  const start = () => startSession(day, sessions, cardio, home, quick ? 'quick' : 'full');
   const tip = nd.liftedToday ? 'You already lifted today. Another session would cut into recovery.' : nd.liftedYesterday ? 'You lifted yesterday. Keep a day between lifts if you can — today is a good zone 2 day.' : '';
 
   if (skin) {
@@ -82,6 +94,7 @@ function Picker() {
             ))}
           </div>
         </header>
+        {lengthSeg}
         {!s.programStart && <StartCard />}
         <div className="tp-days" role="group" aria-label="Lift day">
           {ids.map((d) => (
@@ -95,13 +108,13 @@ function Picker() {
         <section className="card tp">
           <WorkoutShape items={preview.items}>
             <b className="wh-num">{preview.items.filter((it) => !it.skipped).reduce((t, it) => t + it.sets, 0)}<small> sets</small></b>
-            <span className="wh-sub">{preview.items.length} exercises, about {length}</span>
+            <span className="wh-sub">{shown.length} exercises, about {length}</span>
           </WorkoutShape>
           <button className="btn wide big-btn" onClick={start}>Start {dayLabel(day)}{home ? ' at home' : ''}</button>
           <p className="muted small center-text">First a quick body check; the workout adjusts to it.</p>
           <button className="mini de-open" onClick={() => setEditing(true)}><Icon name="link" size={14} /> Edit sets and supersets</button>
           <ol className="tp-list">
-            {preview.items.map((it) => {
+            {shown.map((it) => {
               const [plan, load] = splitRx(it);
               return (
                 <li key={it.key} className={`k-${it.kind}${it.ss ? ' ss' : ''}`}>
@@ -111,6 +124,7 @@ function Picker() {
               );
             })}
           </ol>
+          {optLine}
           {notes.map((n) => <p key={n.text} className="muted small">{n.text}</p>)}
         </section>
         <RoutinesCard kind="warm" />
@@ -150,6 +164,8 @@ function Picker() {
         ))}
       </div>
 
+      {lengthSeg}
+
       <section className="card">
         <div className="card-head">
           <h2>{DAYS[day].short}{home ? ' · home' : ''}</h2>
@@ -157,7 +173,7 @@ function Picker() {
           <span className="meta">~{length}</span>
         </div>
         <ul className="rows preview-rows">
-          {preview.items.map((it) => (
+          {shown.map((it) => (
             <li key={it.key} className="row">
               {it.ss ? <span className="ss-tag">{it.ss}</span> : <span className="ss-tag blank" />}
               <span className="row-title">{it.name}</span>
@@ -165,8 +181,9 @@ function Picker() {
             </li>
           ))}
         </ul>
+        {optLine}
         {preview.notes.filter((n) => n.kind === 'week' || n.kind === 'home').map((n) => <p key={n.text} className="muted small">{n.text}</p>)}
-        <button className="btn wide big-btn" onClick={() => startSession(day, sessions, cardio, home)}>
+        <button className="btn wide big-btn" onClick={start}>
           Start {dayLabel(day)}{home ? ' at home' : ''}
         </button>
         <p className="muted small center-text">First you’ll rate soreness, sleep and basketball. The workout adjusts to it.</p>
@@ -203,9 +220,11 @@ function BodyCheck({ session }) {
   const check = useMemo(() => session.check || { sore: {} }, [session.check]);
   const set = (changes) => patch(session.id, { check: { ...check, ...changes } });
   const setMinimal = (v) => patch(session.id, { minimal: v });
+  const lengthNow = session.minimal ? 'minimal' : isQuick(session, s) ? 'quick' : 'full';
+  const setLength = (v) => { patch(session.id, v === 'minimal' ? { minimal: true } : { minimal: false, length: v }); haptic('tick'); };
   const plan = useMemo(
-    () => prescribe({ day: session.day, date: session.date, sessions, settings: s, check, minimal: session.minimal, home: !!session.home }),
-    [session.day, session.date, session.minimal, session.home, sessions, s, check]
+    () => prescribe({ day: session.day, date: session.date, sessions, settings: s, check, minimal: session.minimal, home: !!session.home, length: session.length }),
+    [session.day, session.date, session.minimal, session.length, session.home, sessions, s, check]
   );
   const nudge = useMemo(() => focusNudge(sessions, session.date), [sessions, session.date]);
   const focus = check.focus || null;
@@ -289,10 +308,15 @@ function BodyCheck({ session }) {
             ))}
           </div>
         </div>
-        <label className="toggle">
-          <span><Icon name="clock" size={16} /> Minimum session <span className="muted small">— jumps and the main lift only</span></span>
-          <input type="checkbox" checked={!!session.minimal} onChange={(e) => setMinimal(e.target.checked)} />
-        </label>
+        <div className="toggle length-row">
+          <span><Icon name="clock" size={16} /> Length</span>
+          <div className="chips">
+            {[['minimal', 'Minimum'], ['quick', 'Quick'], ['full', 'Full']].map(([id, label]) => (
+              <button key={id} className="chip" aria-pressed={lengthNow === id} onClick={() => setLength(id)}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <p className="muted small">{lengthNow === 'minimal' ? 'Jumps and the main lift only (~35 min).' : lengthNow === 'quick' ? 'About 50 min: shorter warm-up, 2 sets of hypertrophy work, shorter rests.' : 'The program as written: every set and exercise (~75–90 min).'}</p>
       </section>
 
       <section className="card adjust-card">
@@ -358,6 +382,8 @@ function Workout({ session }) {
     }
     warmWas.current = { height, started, auto };
   });
+  const quick = !session.minimal && session.length === 'quick'; // workouts from before quick sessions keep the full warm-up
+  const WARMUP = warmupFor(quick);
   const warmDone = WARMUP.filter((w) => warm[w.id]).length;
 
   // A guided warm-up ticks the checklist lines it covered (the two ramp-up sets are still yours to do).
@@ -393,7 +419,7 @@ function Workout({ session }) {
     <>
       {skin ? (
         <section className="card wh live tw">
-          <div className="wh-top"><span>{dayLabel(session.day)}{session.week ? ` · week ${session.week}` : ''}{session.deload ? ' · deload' : ''}{session.minimal ? ' · minimum' : ''}{session.home ? ' · home' : ''}</span><span>{items.filter((x) => !x.skipped && (x.log || []).length >= x.sets).length} of {items.filter((x) => !x.skipped).length} exercises</span></div>
+          <div className="wh-top"><span>{dayLabel(session.day)}{session.week ? ` · week ${session.week}` : ''}{session.deload ? ' · deload' : ''}{session.minimal ? ' · minimum' : session.length === 'quick' ? ' · quick' : ''}{session.home ? ' · home' : ''}</span><span>{items.filter((x) => !x.skipped && (x.log || []).length >= x.sets).length} of {items.filter((x) => !x.skipped).length} exercises</span></div>
           <WorkoutShape items={items} live>
             <b className="wh-title">{DAYS[session.day].short}</b>
             <span className="wh-num">{doneSets}<small> of {totalSets} sets</small></span>
@@ -404,7 +430,7 @@ function Workout({ session }) {
       <>
       <header className="dayhead">
         <div>
-          <div className="eyebrow">{session.week === 0 ? 'Week 0' : session.week ? `Week ${session.week}` : ''}{session.deload ? ' · deload' : ''}{session.minimal ? ' · minimum' : ''}{session.home ? ' · home' : ''}</div>
+          <div className="eyebrow">{session.week === 0 ? 'Week 0' : session.week ? `Week ${session.week}` : ''}{session.deload ? ' · deload' : ''}{session.minimal ? ' · minimum' : session.length === 'quick' ? ' · quick' : ''}{session.home ? ' · home' : ''}</div>
           <h1>
             {dayLabel(session.day)}
             <span>{DAYS[session.day].name}</span>
@@ -429,7 +455,7 @@ function Workout({ session }) {
       <section ref={warmCard} className={`card warm-card${warmOpen ? '' : ' shut'}`}>
         <div className="card-head" onClick={() => setWarmOpen(!warmOpen)} role="button" tabIndex={0}>
           <h2>Warm-up</h2>
-          <span className="meta">{warmDone === WARMUP.length ? 'Done ✓' : `${warmDone}/${WARMUP.length} · ~10 min`}</span>
+          <span className="meta">{warmDone === WARMUP.length ? 'Done ✓' : `${warmDone}/${WARMUP.length} · ~${WARM_MIN[quick ? 'quick' : 'full']} min`}</span>
         </div>
         {warmOpen && (
           <div className="warm-guided">

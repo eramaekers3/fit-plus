@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { saveSettings, useSettings } from '../store.js';
 import { useSessions, useCardio, useFood, useWeighs, useVerts, useOpenSession, useProteinTarget, logProtein, saveMeal } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, weekSummary, weightTrend, avg7 } from '../lib/engine.js';
-import { DAYS, dayIds, dayLabel } from '../lib/program.js';
+import { DAYS, dayIds, dayLabel, isQuick } from '../lib/program.js';
 import { todayISO, addDays, fmt, minToLabel } from '../lib/dates.js';
 import { goTab, quickLog, openVert, openSession } from '../lib/open.js';
 import { markStretched, useStretch, useStretched, whyLine } from '../lib/stretch.js';
@@ -53,7 +53,7 @@ export function WorkoutHero() {
   const home = s.where === 'home';
   const preview = useMemo(() => (day ? prescribe({ day, date: today, sessions, settings: s, home }) : null), [day, today, sessions, s, home]);
 
-  const length = useWorkoutLength(preview && preview.items);
+  const length = useWorkoutLength(preview && preview.items, isQuick(null, s));
   const time = useTimeLeft(open);
 
   if (open) {
@@ -113,7 +113,7 @@ export function WorkoutHero() {
         <span className="wh-num">{load || plan}</span>
         <span className="wh-sub">{main.name}{load ? ` · ${plan}` : weight ? ` · ${weight}` : ''}</span>
       </WorkoutShape>
-      <p className="wh-rest">{preview.items.filter((it) => it !== main).map((it) => it.name).join(', ')}</p>
+      <p className="wh-rest">{preview.items.filter((it) => it !== main && !it.skipped).map((it) => it.name).join(', ')}</p>
       {nd.liftedYesterday && <p className="wh-note">You lifted yesterday, so a zone 2 day would be better if you can.</p>}
       <div className={`wh-go${left.length > 2 ? ' many' : ''}`}>
         {left.length > 1 && (
@@ -121,7 +121,7 @@ export function WorkoutHero() {
             {left.map((d) => <button key={d} aria-pressed={day === d} onClick={() => { setPick(d); haptic('tick'); }}>{dayLabel(d)}</button>)}
           </div>
         )}
-        <button className="btn" onClick={() => { startSession(day, sessions, cardio, home); goTab('train'); }}>Start</button>
+        <button className="btn" onClick={() => { startSession(day, sessions, cardio, home, s.length); goTab('train'); }}>Start</button>
       </div>
     </section>
   );

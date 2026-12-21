@@ -183,6 +183,7 @@ export const DEFAULT_SETTINGS = {
   proteinPerLb: 0.8, // g of protein per lb of body weight
   zone2Goal: 150, // minutes of zone 2 a week
   split: 3, // lift days a week: 2, 3 or 4 (see SPLITS in program.js)
+  length: 'quick', // 'quick' (~50 min) or 'full' (the program as written, ~75–90 min); picked on Train
   habitTimes: true, // plan lifts at the time you usually start them on that weekday (see liftHabits)
   liftDays: [1, 3, 4, 5], // days you can lift (1 = Mon … 7 = Sun), used by the week plan
   bballDays: [6], // days you usually play basketball

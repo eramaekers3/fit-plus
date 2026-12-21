@@ -208,6 +208,7 @@ export const HOME = {
    sets:  normal working sets; main lifts take their sets and reps from the week (see PHASES)
    maxSets: a main lift capped below the week's sets (a second main lift on the same day)
    lo/hi: rep range; rest in seconds; ss: superset letter shared by a pair
+   opt:   left out of a quick session (~50 min); still there in a full one, or tap "Do it anyway"
 */
 export const DAYS = {
   d1: {
@@ -237,8 +238,8 @@ export const DAYS = {
       { ex: 'dbrow', sets: 3, lo: 10, hi: 12, rest: 90, ss: 'A' },
       { ex: 'legpress', sets: 3, lo: 10, hi: 15, rest: 90, ss: 'B' },
       { ex: 'inclinedb', sets: 3, lo: 8, hi: 12, rest: 90, ss: 'B' },
-      { ex: 'hamcurl', sets: 3, lo: 8, hi: 12, rest: 60, ss: 'C' },
-      { ex: 'slcalf', sets: 3, lo: 10, hi: 12, rest: 60, ss: 'C' },
+      { ex: 'hamcurl', sets: 3, lo: 8, hi: 12, rest: 60, ss: 'C', opt: true },
+      { ex: 'slcalf', sets: 3, lo: 10, hi: 12, rest: 60, ss: 'C', opt: true },
     ],
   },
   d3: {
@@ -253,8 +254,8 @@ export const DAYS = {
       { ex: 'machinecrunch', sets: 3, lo: 10, hi: 15, rest: 120, ss: 'A' },
       { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
       { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
-      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C' },
-      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'C' },
+      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C', opt: true },
+      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'C', opt: true },
     ],
   },
 
@@ -290,8 +291,8 @@ export const DAYS = {
       { ex: 'dbrow', sets: 3, lo: 10, hi: 12, rest: 90, ss: 'A' },
       { ex: 'lateral', sets: 3, lo: 12, hi: 20, rest: 60, ss: 'B' },
       { ex: 'pushdown', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'B' },
-      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C' },
-      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'C' },
+      { ex: 'curl', sets: 3, lo: 10, hi: 15, rest: 60, ss: 'C', opt: true },
+      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, ss: 'C', opt: true },
       { ex: 'machinecrunch', sets: 3, lo: 10, hi: 15, rest: 45 },
     ],
   },
@@ -310,7 +311,7 @@ export const DAYS = {
       { ex: 'bss', sets: 3, lo: 6, hi: 8, rest: 120 },
       { ex: 'hamcurl', sets: 3, lo: 8, hi: 12, rest: 60, ss: 'A' },
       { ex: 'pallof', sets: 3, lo: 10, hi: 10, rest: 60, ss: 'A' },
-      { ex: 'calf', sets: 3, lo: 12, hi: 15, rest: 60 },
+      { ex: 'calf', sets: 3, lo: 12, hi: 15, rest: 60, opt: true },
     ],
   },
   u1: {
@@ -339,7 +340,7 @@ export const DAYS = {
       { ex: 'hipthrust', sets: 3, lo: 8, hi: 12, rest: 90 },
       { ex: 'slrdl', sets: 3, lo: 8, hi: 8, rest: 90, ss: 'A' },
       { ex: 'slcalf', sets: 3, lo: 10, hi: 12, rest: 60, ss: 'A' },
-      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60 },
+      { ex: 'carry', sets: 3, lo: 30, hi: 30, rest: 60, opt: true },
     ],
   },
   u2: {
@@ -397,15 +398,21 @@ export const PHASES = {
 };
 
 export const WARMUP = [
-  { id: 'w1', text: 'Easy bike or jog', detail: '3 min' },
+  { id: 'w1', quick: true, text: 'Easy bike or jog', detail: '3 min' },
   { id: 'w2', text: 'McGill curl-up', detail: '3 × 8-sec holds' },
-  { id: 'w3', text: 'Side plank', detail: '3 × 10 sec per side' },
-  { id: 'w4', text: 'Bird dog', detail: '2 × 6 per side, 5-sec hold' },
+  { id: 'w3', quick: true, text: 'Side plank', detail: '3 × 10 sec per side' },
+  { id: 'w4', quick: true, text: 'Bird dog', detail: '2 × 6 per side, 5-sec hold' },
   { id: 'w5', text: 'Hip 90/90 switches', detail: '10 total' },
   { id: 'w6', text: 'Glute bridge', detail: '10 reps' },
-  { id: 'w7', text: 'Pogo hops', detail: '2 × 10' },
-  { id: 'w8', text: 'Two light sets of the main lift', detail: 'Ramp up' },
+  { id: 'w7', quick: true, text: 'Pogo hops', detail: '2 × 10' },
+  { id: 'w8', quick: true, text: 'Two light sets of the main lift', detail: 'Ramp up' },
 ];
+
+/** The warm-up for a session length: the quick one keeps the bike, side plank, bird dog, pogo hops and ramp-up sets (~6 min). */
+export const warmupFor = (quick) => (quick ? WARMUP.filter((w) => w.quick) : WARMUP);
+export const WARM_MIN = { quick: 6, full: 10 };
+/** Whether a session (or the settings, for one not started) is the quick version. */
+export const isQuick = (session, settings = {}) => !(session && session.minimal) && ((session && session.length) || settings.length || 'quick') !== 'full';
 
 export const BACK_RULES = [
   'Brace before every heavy rep: big breath into your belly, tighten like you’re about to be poked.',

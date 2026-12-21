@@ -3,7 +3,7 @@ import { useSettings, saveSettings, get, put } from '../store.js';
 import { idFor } from '../lib/ids.js';
 import { useSessions, useCardio, useFood, useWeighs, useVerts, useOpenSession, useProteinTarget, logProtein } from '../lib/data.js';
 import { prescribe, weekInfo, nextDay, weekSummary, weightTrend, avg7 } from '../lib/engine.js';
-import { DAYS, dayIds, dayLabel } from '../lib/program.js';
+import { DAYS, dayIds, dayLabel, isQuick } from '../lib/program.js';
 import { todayISO, addDays, fmt, weekStart, minToLabel, nowMin } from '../lib/dates.js';
 import { useBusyDays } from '../lib/calendar.js';
 import { planWeek } from '../lib/weekplan.js';
@@ -130,7 +130,7 @@ function WorkoutCard() {
   const day = pick && left.includes(pick) ? pick : nd.next;
   const preview = useMemo(() => (day ? prescribe({ day, date: today, sessions, settings: s, home: s.where === 'home' }) : null), [day, today, sessions, s]);
 
-  const length = useWorkoutLength(preview && preview.items);
+  const length = useWorkoutLength(preview && preview.items, isQuick(null, s));
   const time = useTimeLeft(open);
 
   if (open) {
@@ -181,9 +181,9 @@ function WorkoutCard() {
       )}
       <p className="big-line">{dayLabel(day)} · {DAYS[day].short}</p>
       {main && <p className="main-lift"><Icon name="train" size={16} /> {main.name}: <b>{rx(main)}</b></p>}
-      <p className="muted small">{preview.items.map((it) => it.name).slice(2).join(' · ')}</p>
+      <p className="muted small">{preview.items.filter((it) => !it.skipped).map((it) => it.name).slice(2).join(' · ')}</p>
       {nd.liftedYesterday && <p className="muted small">You lifted yesterday, so a zone 2 day would be better if you can.</p>}
-      <button className="btn wide" onClick={() => { startSession(day, sessions, cardio, s.where === 'home'); goTab('train'); }}>Start {dayLabel(day)}{s.where === 'home' ? ' at home' : ''}</button>
+      <button className="btn wide" onClick={() => { startSession(day, sessions, cardio, s.where === 'home', s.length); goTab('train'); }}>Start {dayLabel(day)}{s.where === 'home' ? ' at home' : ''}</button>
     </section>
   );
 }

@@ -184,6 +184,7 @@ function Warm() {
       <ol className="steps">
         {WARMUP.map((w) => <li key={w.id}><b>{w.text}</b> — {w.detail}</li>)}
       </ol>
+      <p className="muted small">Quick sessions (~6 min): {WARMUP.filter((w) => w.quick).map((w) => w.text.toLowerCase()).join(', ')}.</p>
     </section>
   );
 }

@@ -64,7 +64,7 @@ export function learnPace(sessions) {
  * Seconds left in a workout: every set not logged yet, less the time already gone since the last one.
  * Before the first set it includes the warm-up. `startedAt` is null for a workout that hasn't begun.
  */
-export function secondsLeft({ items, startedAt = null, pace, now = Date.now() }) {
+export function secondsLeft({ items, startedAt = null, pace, now = Date.now(), quick = false }) {
   let left = 0;
   let nextSet = 0; // the soonest set to come
   let last = 0;
@@ -84,7 +84,8 @@ export function secondsLeft({ items, startedAt = null, pace, now = Date.now() })
   if (!left) return 0;
   if (any) return left - Math.min(Math.max(0, (now - last) / 1000), nextSet);
   // Your warm-up time runs up to the first set, so it stands in for that set's own time.
-  const lead = Math.max(pace.warmup, nextSet);
+  // The quick warm-up is about 6 of the full 10 minutes.
+  const lead = Math.max(pace.warmup * (quick ? 0.6 : 1), nextSet);
   const gone = startedAt ? Math.max(0, (now - Date.parse(startedAt)) / 1000) : 0;
   return left - nextSet + lead - Math.min(gone, lead);
 }
@@ -100,9 +101,9 @@ function usePace() {
 }
 
 /** "52 min" for a workout you haven't started. */
-export function useWorkoutLength(items) {
+export function useWorkoutLength(items, quick = false) {
   const pace = usePace();
-  return useMemo(() => (items ? words(secondsLeft({ items, pace })) : ''), [items, pace]);
+  return useMemo(() => (items ? words(secondsLeft({ items, pace, quick })) : ''), [items, pace, quick]);
 }
 
 /** { left: "24 min", at: "5:48" } for the running workout, kept current; null before it starts and once every set is in. */
@@ -122,7 +123,7 @@ export function useTimeLeft(session) {
     };
   }, [on, session]);
   if (!on) return null;
-  const sec = secondsLeft({ items: session.items || [], startedAt: session.startedAt, pace, now });
+  const sec = secondsLeft({ items: session.items || [], startedAt: session.startedAt, pace, now, quick: !session.minimal && session.length === 'quick' });
   if (!sec) return null;
   return { left: words(sec), at: new Date(now + sec * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '') };
 }

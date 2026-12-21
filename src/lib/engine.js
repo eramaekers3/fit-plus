@@ -131,12 +131,15 @@ const eqWord = (eq, n) => (eq === 'db' ? (n === 2 ? 'lb dumbbells' : 'lb dumbbel
  *   settings: app settings (programStart, swaps, nextWeights)
  *   check:    { sore: { muscleId: 0-3 }, bball: bool, sleep: hours|null, focus: FOCUS id|null }
  *   minimal:  true for the short version (jumps + main lift)
+ *   length:   'quick' (~50 min: jumps 3 sets max, hypertrophy 2 sets, shorter rests, optional pairs
+ *             left out) or 'full' (the program as written). Defaults to settings.length, then 'quick'.
  *   home:     true for the at-home version (home gym equipment; see HOME in program.js)
  *
  * Returns { week, block, phase, deload, items: [...], notes: [{ text, kind }] }.
  * Each item: { key, ex, name, kind, sets, reps, lo, hi, w, base, rir, rest, ss, perSide, unit, inc, skipped, why[] }
  */
-export function prescribe({ day, date, sessions, settings, check = {}, minimal = false, home = false }) {
+export function prescribe({ day, date, sessions, settings, check = {}, minimal = false, home = false, length }) {
+  const quick = !minimal && (length || settings.length || 'quick') !== 'full';
   const wk = weekInfo(date, settings.programStart);
   const phase = wk.phase || PHASES[1];
   const deload = !!phase.deload;
@@ -162,6 +165,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
   if (check.sleep != null && check.sleep !== '' && Number(check.sleep) < 6 && !minimal)
     notes.push({ kind: 'sleep', text: `Short night (${check.sleep} h). Consider the minimum session: jumps and the main lift.`, offerMinimal: true });
   if (minimal) notes.push({ kind: 'minimal', text: 'Minimum session: jumps and the main lift. Cut sets, not load.' });
+  if (quick && !deload) notes.push({ kind: 'quick', text: 'Quick session (~50 min): 3 jump sets, 2 sets of hypertrophy work, shorter rests. Main lift unchanged.' });
   if (home) notes.push({ kind: 'home', text: 'Home gym version: dumbbell and home-machine stand-ins, and jumps go out instead of up (low ceiling).' });
 
   const hasMain = DAYS[day].slots.some((sl) => sl.main);
@@ -198,6 +202,8 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
       hi = slot.hi;
     }
 
+    // Quick session: fewer jump and hypertrophy sets (the main lift keeps the week's sets). Deloads are already short.
+    if (quick && !deload && !slot.main) sets = Math.min(sets, kind === 'jump' ? 3 : 2);
     sets = Math.max(1, sets + ((edits.sets || {})[slot.ex] || 0));
 
     let rir = kind === 'main' ? 2 : kind === 'acc' ? 1 : null;
@@ -243,6 +249,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
         }
         // No main lift on this day (an upper hypertrophy day): the minimum keeps its first exercise.
         if (minimal && !skipped && (hasMain || i > 0)) skipped = 'Minimum session';
+        if (quick && !skipped && slot.opt) skipped = 'Optional in a quick session';
       }
     }
 
@@ -268,7 +275,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
       tWhy: target.why || null,
       mult,
       rir,
-      rest: slot.rest,
+      rest: quick && !slot.main ? Math.min(slot.rest, kind === 'jump' ? 75 : 90) : slot.rest,
       ss: (edits.ss && slot.ex in edits.ss ? edits.ss[slot.ex] : slot.ss) || null,
       perSide: !!ex.perSide,
       measure: ex.measure || 'Height',
@@ -286,7 +293,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
     };
   });
 
-  addFocus({ focus: focusOf(check.focus), items, notes, day, date, sessions, s, lowback, deload, minimal, home, swaps, nextW });
+  addFocus({ focus: focusOf(check.focus), items, notes, day, date, sessions, s, lowback, deload, minimal, quick, home, swaps, nextW });
 
   return { week: wk.week, block: wk.block, phase, deload, items: tidy(items), notes };
 }
@@ -301,7 +308,7 @@ export function prescribe({ day, date, sessions, settings, check = {}, minimal =
  */
 const ABS = ['legraise', 'machinecrunch', 'abroll', 'cablecrunch', 'revcrunch'];
 
-function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload, minimal, home, swaps, nextW }) {
+function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload, minimal, quick, home, swaps, nextW }) {
   if (!focus) return;
   const name = focus.name.toLowerCase();
   if (minimal) return notes.push({ kind: 'focus', text: `${focus.name} focus: left out of the minimum session.` });
@@ -350,7 +357,7 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
   const victimFor = () => {
     const pool = items
       .map((it, i) => ({ it, i }))
-      .filter(({ it, i }) => it.kind === 'acc' && !taken.has(i) && !it.focus && !ABS.includes(it.ex) && !(DAYS[day].slots[i] || {}).main && !focusMuscles.includes(lead(it)))
+      .filter(({ it, i }) => it.kind === 'acc' && !it.skipped && !taken.has(i) && !it.focus && !ABS.includes(it.ex) && !(DAYS[day].slots[i] || {}).main && !focusMuscles.includes(lead(it)))
       .map(({ it, i }) => ({ i, extra: items.filter((o, j) => j !== i && trains(o, lead(it))).length }))
       .sort((x, y) => y.extra - x.extra || y.i - x.i);
     return pool.length ? pool[0].i : null;
@@ -374,7 +381,7 @@ function addFocus({ focus, items, notes, day, date, sessions, s, lowback, deload
       name: eqName(exId, eq),
       eq,
       kind: 'acc',
-      sets: old ? old.sets : deload ? 2 : 3,
+      sets: old ? old.sets : deload || quick ? 2 : 3,
       lo,
       hi,
       reps: target.reps,
