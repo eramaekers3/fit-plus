@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached so fit+ opens without a connection.
 // Data never goes through here; it lives in local storage and syncs to Supabase.
-const CACHE = 'fitplus-v2'; // bumping this clears what older versions cached
+const CACHE = 'fitplus-v3'; // bumping this clears what older versions cached
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -64,15 +64,23 @@ self.addEventListener('push', (e) => {
   } catch {
     data = { body: e.data && e.data.text() };
   }
+  // Only one fit+ notification on the phone at a time: clear whatever is showing, then show the new
+  // one under a single shared tag. iPhone doesn't always honor tags on its own, so both are done.
   e.waitUntil(
-    self.registration.showNotification(data.title || '', {
-      body: data.body || '',
-      tag: data.tag,
-      renotify: !!data.tag,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
-      data: { url: data.url || '/' },
-    })
+    self.registration
+      .getNotifications()
+      .then((list) => list.forEach((n) => n.close()))
+      .catch(() => {})
+      .then(() =>
+        self.registration.showNotification(data.title || '', {
+          body: data.body || '',
+          tag: 'fitplus',
+          renotify: true,
+          icon: '/icons/icon-192.png',
+          badge: '/icons/icon-192.png',
+          data: { url: data.url || '/', kind: data.tag || null },
+        })
+      )
   );
 });
 

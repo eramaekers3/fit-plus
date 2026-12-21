@@ -57,7 +57,7 @@ export function anyDue(notify, date, min) {
 /**
  * Returns [{ key, tag, title, body, url }] for reminders due at `now`.
  * Style: the title says what to do, the line under it gives one detail. No app name, no emoji.
- * `tag` is the kind: a new one replaces the last of the same kind on the phone.
+ * `tag` is the kind (kept in the notification's data). On the phone every new fit+ notification replaces the last one (see public/sw.js).
  *   notify:     settings.notify
  *   lifts:      today's planned lifts from the week plan [{ label, start?, end?, main? }]
  *   liftedToday, stretched, weighedToday: booleans
