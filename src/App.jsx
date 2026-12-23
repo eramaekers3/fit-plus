@@ -77,7 +77,7 @@ export default function App() {
   const [settling, setSettling] = useState(true);
   useEffect(() => {
     setSettling(true);
-    const t = setTimeout(() => setSettling(false), 700);
+    const t = setTimeout(() => setSettling(false), 450);
     return () => clearTimeout(t);
   }, [tab]);
 
@@ -150,19 +150,20 @@ export default function App() {
       <div className="clock-shade" aria-hidden="true" />
       <RestBar />
 
-      <button className="fab" onClick={() => quickLog('protein')} aria-label="Log protein, weight or cardio">
-        <Icon name="plus" size={28} />
-      </button>
-
-      <nav className="tabbar" aria-label="Sections">
-        {TABS.map((t) => (
-          <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)} aria-label={t.label}>
-            <Icon name={t.id} size={22} />
-            <span className="tab-l">{t.label}</span>
-            {t.id === 'train' && live && <i className="tab-live" aria-label="Workout in progress" />}
-          </button>
-        ))}
-      </nav>
+      <div className="tabbar">
+        <nav className="tabs" aria-label="Sections">
+          {TABS.map((t) => (
+            <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined} onClick={() => go(t.id)} aria-label={t.label}>
+              <Icon name={t.id} size={22} />
+              <span className="tab-l">{t.label}</span>
+              {t.id === 'train' && live && <i className="tab-live" aria-label="Workout in progress" />}
+            </button>
+          ))}
+        </nav>
+        <button className="fab" onClick={() => quickLog('protein')} aria-label="Log protein, weight or cardio">
+          <Icon name="plus" size={28} />
+        </button>
+      </div>
 
       {sheet && sheet.type === 'quick' && <QuickLog key={sheet.key} tab={sheet.preset} onClose={closeSheet} />}
       {sheet && sheet.type === 'session' && <SessionSheet key={sheet.key} id={sheet.id} sessions={sessions} onClose={closeSheet} />}

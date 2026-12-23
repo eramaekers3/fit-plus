@@ -90,7 +90,7 @@ function Protein({ onClose }) {
         <div className="chips" style={{ marginTop: 10 }}>
           {[10, 20, 25, 30, 40, 50].map((n) => <button type="button" key={n} className="chip" aria-pressed={Number(g) === n} onClick={() => setG(String(n))}>{n} g</button>)}
         </div>
-        <label className="toggle"><span>Save as a meal for one-tap logging</span><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /></label>
+        <label className="toggle"><span>Save as a meal for one-tap logging</span><input type="checkbox" {...{ switch: '' }} checked={keep} onChange={(e) => setKeep(e.target.checked)} /></label>
         <DayPick date={date} setDate={setDate} />
         <button className="btn wide" disabled={!Number(g)}>Log {g ? `${g} g` : 'protein'}</button>
       </form>

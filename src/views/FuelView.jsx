@@ -24,7 +24,7 @@ export default function FuelView() {
       <header className="page-head">
         <div className="eyebrow">Fuel</div>
         <h1>{target} g protein</h1>
-        <p>{s.proteinPerLb} g per pound at {Math.round(weight)} lb. Hit this most days and let the scale tell you if you’re eating enough overall.</p>
+        <p>{s.proteinPerLb} g per pound at {Math.round(weight)} lb.</p>
       </header>
       <CardStack
         page="fuel"
@@ -50,7 +50,7 @@ function TodayProtein({ target }) {
     <section className={skin ? 'card pc' : 'card'}>
       <div className="card-head">
         <h2>Today</h2>
-        <button className="mini sun" onClick={() => quickLog('protein')}><Icon name="plus" size={13} /> Log</button>
+        <button className="mini" onClick={() => quickLog('protein')}><Icon name="plus" size={13} /> Log</button>
       </div>
       {skin ? (
         <>

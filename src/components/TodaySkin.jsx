@@ -270,7 +270,7 @@ export function CustomProtein({ onDone }) {
       </div>
       <input className="input cp-what" placeholder="What was it? (optional)" value={label} onChange={(e) => setLabel(e.target.value)} enterKeyHint="done" />
       {name && (
-        <label className="toggle cp-keep"><span>Save “{name}” for one tap</span><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /></label>
+        <label className="toggle cp-keep"><span>Save “{name}” for one tap</span><input type="checkbox" {...{ switch: '' }} checked={keep} onChange={(e) => setKeep(e.target.checked)} /></label>
       )}
       <div className="cp-go">
         <button type="button" className="btn ghost" onClick={onDone}>Cancel</button>

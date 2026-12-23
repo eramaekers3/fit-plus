@@ -16,7 +16,9 @@
   --mint: #7fdca0;
   --coral: #ff8f7a;
   /* The same colors when they're words rather than fills; light pages need them darker (see looks.css). */
-  --sun-t: var(--sun); --sky-t: var(--sky); --lilac-t: var(--lilac); --mint-t: var(--mint); --coral-t: var(--coral); --tang-t: #ff9f4a;
+  --sun-t: var(--sun); --sky-t: var(--sky); --lilac-t: var(--lilac); --mint-t: var(--mint); --coral-t: var(--coral);
+  --alert: #ff4b43; --alert-t: #ff7069; /* problems only: late, errors, pain, deleting. Never the accent. */
+  --tang-t: #ff9f4a;
   --shade: rgba(0, 0, 0, 0.55);
   --display: 'Bricolage Grotesque', 'Avenir Next', system-ui, sans-serif;
   --body: 'Figtree', -apple-system, 'Segoe UI', system-ui, sans-serif;
@@ -113,7 +115,7 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
 .s-synced { background: var(--mint); }
 .s-syncing { background: var(--sun); animation: blink 1.2s ease-in-out infinite; }
-.s-error { background: var(--coral); }
+.s-error { background: var(--alert); }
 .s-offline { background: var(--lilac); }
 @media (max-width: 380px) { .sync-text { display: none; } }
 
@@ -129,7 +131,7 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 /* Paging (swipes, arrows, tab taps): the new page slides in from the side it came from. */
 /* Fills the rest of the screen, so the empty space under a short page swipes too. */
 .pager { display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; }
-.app-pager { flex: 1 0 auto; padding-bottom: calc(140px + env(safe-area-inset-bottom, 0px)); /* room for the tab bar and + button */ }
+.app-pager { flex: 1 0 auto; padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px)); /* room for the tab bar */ }
 .view.enter-next, .subview.enter-next { animation: pageFromRight 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .view.enter-prev, .subview.enter-prev { animation: pageFromLeft 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @keyframes pageFromRight { from { opacity: 0.35; transform: translateX(28%); } to { opacity: 1; transform: none; } }
@@ -144,11 +146,12 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
   position: fixed; z-index: 20; left: 50%; transform: translateX(-50%);
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   width: min(440px, calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
-  display: flex; gap: 4px; padding: 6px;
+  display: flex; align-items: center; gap: 14px; padding: 6px;
   background: var(--grain-dark), #1c1c1b;
   border: 1px solid var(--line); border-radius: 24px;
   box-shadow: 0 6px 0 rgba(12, 15, 20, 0.45), 0 18px 34px rgba(12, 15, 20, 0.4);
 }
+.tabs { flex: 1; min-width: 0; display: flex; gap: 4px; }
 .tab {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
   border: 0; background: none; color: var(--muted);
@@ -158,19 +161,15 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 .tab[aria-current='page'] .icon { color: var(--sun-t); animation: hop 0.38s var(--spring) both; }
 
 .fab {
-  position: fixed; z-index: 21;
-  right: max(18px, calc(env(safe-area-inset-right, 0px) + 14px));
-  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
-  width: 60px; height: 60px; border-radius: 20px; border: 0;
+  /* Beside the tabs, so it never covers a button on the page. */
+  flex: none; width: 52px; height: 52px; margin-right: 2px; border-radius: 17px; border: 0;
   display: grid; place-items: center;
   background: var(--sun); color: var(--sun-ink);
-  box-shadow: 0 5px 0 var(--sun-edge), 0 14px 26px rgba(12, 15, 20, 0.45);
+  box-shadow: 0 3px 0 var(--sun-edge);
   transition: transform 0.12s var(--ease-out), box-shadow 0.12s var(--ease-out);
 }
 .fab .icon { stroke-width: 2.6; }
-.fab:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--sun-edge), 0 6px 14px rgba(12, 15, 20, 0.4); }
-@media (min-width: 900px) { .fab { right: calc(50% - 360px - 84px); } }
-
+.fab:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--sun-edge); }
 
 /* ---------- Cards with grainy offset shadows ---------- */
 .card {
@@ -199,7 +198,7 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 .hint { color: var(--sun-t); }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
-.err { color: var(--coral-t); font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.err { color: var(--alert-t); font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 600; }
 .muted-n { color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 600; }
 
 /* ---------- Headings ---------- */
@@ -214,7 +213,7 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 
 /* ---------- Plan bar ---------- */
 .plan-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-.seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 13px; }
+.seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); max-width: 100%; gap: 2px; padding: 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 13px; }
 .seg button { border: 0; background: none; color: var(--muted); padding: 7px 16px; border-radius: 10px; font-weight: 800; font-size: 14px; }
 .seg button[aria-pressed='true'] { background: var(--ink); color: var(--bg); animation: hop 0.32s var(--spring) both; }
 .stepper { display: inline-flex; align-items: center; gap: 6px; }
@@ -235,7 +234,7 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--sun-edge); }
 .btn:disabled { opacity: 0.45; }
 .btn.ghost { background: var(--raised); color: var(--ink); box-shadow: 0 3px 0 #1a1a19; }
-.btn.danger { background: var(--coral); color: #2d120c; box-shadow: 0 3px 0 #b65848; }
+.btn.danger { background: var(--alert); color: #2b0705; box-shadow: 0 3px 0 #a82a24; }
 .btn.wide { width: 100%; margin-top: 14px; }
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .mini {
@@ -247,7 +246,7 @@ body { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 .mini:disabled { opacity: 0.4; }
 .mini:active:not(:disabled) { transform: translateY(1px); }
 .x { flex: none; border: 0; background: none; color: var(--dim); font-size: 22px; line-height: 1; padding: 2px 6px; }
-.x:hover { color: var(--coral-t); }
+.x:hover { color: var(--alert-t); }
 .link { display: inline-block; margin-top: 12px; color: var(--muted); font-weight: 700; font-size: 14px; text-decoration: none; }
 .link:hover { color: var(--ink); }
 
@@ -309,10 +308,11 @@ form.inline .num-in { flex: 0 1 92px; }
 
 /* ---------- Settings toggles ---------- */
 .toggles { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
-.toggle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; font-size: 14px; }
-.toggle > span { flex: 1; min-width: 150px; }
-.toggle input[type='checkbox'] { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--sun); }
-.toggle select { width: auto; padding-block: 6px; font-size: 14px; }
+.toggle { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; font-size: 14px; }
+.toggle > span { flex: 1; min-width: 0; }
+/* On the right, like iPhone's. iPhone draws its own switch (and taps when it flips); other browsers get this one. */
+.toggle input[type='checkbox'] { flex: none; order: 3; margin: 0; accent-color: var(--sun); }
+.toggle select { flex: none; width: auto; padding-block: 6px; font-size: 14px; }
 .toggle select:disabled { opacity: 0.4; }
 
 /* ---------- Rows and tasks ---------- */
@@ -342,10 +342,10 @@ form.inline .num-in { flex: 0 1 92px; }
 /* Money */
 .money-big { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .pos { color: var(--mint-t); }
-.neg { color: var(--coral-t); }
-.delta.pos { color: var(--mint-t); } .delta.neg { color: var(--coral-t); }
+.neg { color: var(--alert-t); }
+.delta.pos { color: var(--mint-t); } .delta.neg { color: var(--alert-t); }
 .mo-cmp { margin-top: 2px; text-transform: none; letter-spacing: 0; }
-.mo-cmp.pos { color: var(--mint-t); } .mo-cmp.neg { color: var(--coral-t); }
+.mo-cmp.pos { color: var(--mint-t); } .mo-cmp.neg { color: var(--alert-t); }
 .mo-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 10px; }
 .mo-nav b { font-size: 15px; }
 .money-line polyline { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
@@ -457,8 +457,9 @@ form.inline .num-in { flex: 0 1 92px; }
 .grab-bar { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: -8px auto 10px; flex: none; }
 .live > .grab-bar { width: 40px; margin: -4px auto 0; }
 .sheet { overscroll-behavior: contain; }
-.sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.sheet-head h2 { margin: 0; font: var(--display-weight) 28px/1 var(--display); letter-spacing: var(--display-tracking); }
+.sheet-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; margin-bottom: 14px; }
+.sheet-head .icon-btn { width: 44px; height: 44px; }
+.sheet-head h2 { margin: 0; text-align: center; font: var(--display-weight) 21px/1.15 var(--display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .sheet-sub { margin-top: 0; }
 .set-sec { padding: 14px 0; border-top: 1px solid var(--line); }
 .set-sec:first-of-type { border-top: 0; padding-top: 4px; }
@@ -482,7 +483,7 @@ form.inline .num-in { flex: 0 1 92px; }
   width: 36px; height: 36px; border-radius: 50%; padding: 0;
   border: 2px solid transparent; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
-.swatch[aria-pressed='true'], .swatch-custom.on { border-color: var(--ink); outline: 3px solid var(--surface); outline-offset: -5px; animation: hop 0.32s var(--spring); }
+.swatch[aria-pressed='true'], .swatch-custom.on { border-color: var(--ink); outline: 3px solid var(--surface); outline-offset: -5px; animation: chipPop 0.2s var(--ease-out) backwards; }
 .swatch-custom { position: relative; overflow: hidden; background: conic-gradient(#ff8f7a, #ffcf5c, #7fdca0, #7cc4ff, #bba9ff, #ff86b8, #ff8f7a); }
 .swatch-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .font-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -566,7 +567,7 @@ form.inline .num-in { flex: 0 1 92px; }
 .cat-bars b small { font-size: 11px; font-weight: 700; color: var(--dim); }
 .muted-rows { opacity: 0.6; }
 .tag.pos { color: var(--mint-t); }
-.tag.neg { color: var(--coral-t); }
+.tag.neg { color: var(--alert-t); }
 
 /* Settings → History & backup */
 .set-sec h4 { margin: 14px 0 6px; font: 700 13px var(--body); color: var(--ink); }
@@ -580,7 +581,7 @@ form.inline .num-in { flex: 0 1 92px; }
    Motion, part two. One language for the whole app, built on the same retro pieces:
    things land on their grainy shadows, springs overshoot a little, presses squish, and
    what's finished gets stamped. Durations: quick 0.08–0.2s, base 0.3–0.45s, entrances
-   cascade 45ms apart. Everything here is switched off by prefers-reduced-motion above.
+   cascade 20ms apart. Everything here is switched off by prefers-reduced-motion above.
    ===================================================================================== */
 :root {
   --spring-soft: cubic-bezier(0.22, 1.25, 0.36, 1); /* settles with a small overshoot */
@@ -588,7 +589,7 @@ form.inline .num-in { flex: 0 1 92px; }
 }
 
 /* ---- Page entrance: the page's pieces cascade in, each card dropping onto its shadow ---- */
-.view > *, .view .fold, .subview > * { animation: riseIn 0.5s calc(var(--n, 0) * 45ms) var(--spring-soft) backwards; }
+.view > *, .view .fold, .subview > * { animation: riseIn 0.28s calc(min(var(--n, 0), 3) * 20ms) var(--ease-out) backwards; }
 .view > :nth-child(2), .view .fold:nth-child(2), .subview > :nth-child(2) { --n: 1; }
 .view > :nth-child(3), .view .fold:nth-child(3), .subview > :nth-child(3) { --n: 2; }
 .view > :nth-child(4), .view .fold:nth-child(4), .subview > :nth-child(4) { --n: 3; }
@@ -597,25 +598,25 @@ form.inline .num-in { flex: 0 1 92px; }
 .view > :nth-child(7), .view .fold:nth-child(7), .subview > :nth-child(7) { --n: 6; }
 .view > :nth-child(n + 8), .view .fold:nth-child(n + 8), .subview > :nth-child(n + 8) { --n: 7; }
 .view .day-cards, .view .deep-dim { animation: none; }
-@keyframes riseIn { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(10px); } }
 /* The shadow only appears once its card has landed, sliding out from under it: a little lift.
    Waiting matters: while a card is still animating it's drawn as its own layer, and a shadow
    showing then would be painted over the card's background. Entrances use fill "backwards"
    so a finished animation lets go of the element and the shadow goes back underneath. */
-.card::before, .wx-chip::before { animation: shadowLand 0.4s calc(var(--n, 0) * 45ms + 0.5s) var(--spring-soft) backwards; }
+.card::before, .wx-chip::before { animation: shadowLand 0.2s calc(min(var(--n, 0), 3) * 20ms + 0.28s) var(--ease-out) backwards; }
 @keyframes shadowLand { from { transform: translate(0, 0); opacity: 0; } }
 
 /* Paging sideways: a touch of scale so it feels like a card being slid over, not a jump cut. */
-.view.enter-next, .subview.enter-next { animation: pageInRight 0.34s var(--spring-soft) backwards; }
-.view.enter-prev, .subview.enter-prev { animation: pageInLeft 0.34s var(--spring-soft) backwards; }
-.view.enter-next > *, .view.enter-prev > *, .subview.enter-next > *, .subview.enter-prev > * { animation-duration: 0.36s; }
-.view.enter-next .card::before, .view.enter-prev .card::before, .subview.enter-next .card::before, .subview.enter-prev .card::before { animation-delay: calc(var(--n, 0) * 45ms + 0.36s); }
-@keyframes pageInRight { from { opacity: 0.2; transform: translateX(24%) scale(0.97); } }
-@keyframes pageInLeft { from { opacity: 0.2; transform: translateX(-24%) scale(0.97); } }
+.view.enter-next, .subview.enter-next { animation: pageInRight 0.26s var(--ease-out) backwards; }
+.view.enter-prev, .subview.enter-prev { animation: pageInLeft 0.26s var(--ease-out) backwards; }
+.view.enter-next > *, .view.enter-prev > *, .subview.enter-next > *, .subview.enter-prev > * { animation-duration: 0.26s; }
+.view.enter-next .card::before, .view.enter-prev .card::before, .subview.enter-next .card::before, .subview.enter-prev .card::before { animation-delay: calc(min(var(--n, 0), 3) * 20ms + 0.26s); }
+@keyframes pageInRight { from { opacity: 0.2; transform: translateX(16%); } }
+@keyframes pageInLeft { from { opacity: 0.2; transform: translateX(-16%); } }
 
 /* ---- Presses: everything you tap squishes down fast and springs back ---- */
 .btn, .mini, .chip, .icon-btn, .seg button, .pull-btn, .rw-go, .dt-go, .coin-badge, .lvl-badge, .habit-chip, .fold-btn, .link-btn, .toast-action, .check {
-  transition: transform 0.38s var(--pop), box-shadow 0.15s var(--ease-out), background-color 0.2s, border-color 0.2s, color 0.2s;
+  transition: transform 0.22s var(--ease-out), box-shadow 0.15s var(--ease-out), background-color 0.2s, border-color 0.2s, color 0.2s;
 }
 .mini:active:not(:disabled), .chip:active, .icon-btn:active, .seg button:active, .habit-chip:active, .fold-btn:active,
 .coin-badge:active, .lvl-badge:active, .link-btn:active, .toast-action:active { transform: scale(0.93); transition-duration: 0.08s; }
@@ -623,8 +624,8 @@ form.inline .num-in { flex: 0 1 92px; }
 .check:active { transform: scale(0.86); transition-duration: 0.08s; }
 
 /* Picking a chip or a segment: a little pop instead of a plain swap. */
-.chip[aria-pressed='true'], .seg button[aria-pressed='true'] { animation: chipPop 0.4s var(--pop) backwards; }
-@keyframes chipPop { 0% { transform: scale(0.9); } 55% { transform: scale(1.06); } 100% { transform: none; } }
+.chip[aria-pressed='true'], .seg button[aria-pressed='true'] { animation: chipPop 0.2s var(--ease-out) backwards; }
+@keyframes chipPop { from { transform: scale(0.95); } }
 
 /* ---- Tab bar: the active pill grows into place and a dot lights under the label ---- */
 .tab { position: relative; isolation: isolate; transition: color 0.25s; }
@@ -632,20 +633,19 @@ form.inline .num-in { flex: 0 1 92px; }
 .tab::before {
   content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 18px;
   background: var(--raised); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 0 rgba(0, 0, 0, 0.35);
-  opacity: 0; transform: scale(0.55, 0.7); transition: transform 0.42s var(--pop), opacity 0.2s;
+  opacity: 0; transform: scale(0.8); transition: transform 0.26s var(--ease-out), opacity 0.2s;
 }
 .tab[aria-current='page']::before { opacity: 1; transform: none; }
 .tab::after {
   content: ''; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%;
-  background: var(--sun); box-shadow: 0 0 6px var(--sun); transform: scale(0); transition: transform 0.4s 0.06s var(--pop);
+  background: var(--sun); box-shadow: 0 0 6px var(--sun); transform: scale(0); transition: transform 0.24s var(--ease-out);
 }
 .tab[aria-current='page']::after { transform: none; }
-.tab[aria-current='page'] .icon { animation: iconBounce 0.5s var(--pop) backwards; }
+.tab[aria-current='page'] .icon { animation: none; }
 .tab:active { transform: scale(0.92); transition: transform 0.08s; }
-@keyframes iconBounce { 0% { transform: translateY(0) scale(1); } 30% { transform: translateY(-5px) scale(1.12, 0.9); } 60% { transform: translateY(1px) scale(0.95, 1.06); } 100% { transform: none; } }
 
 /* ---- The + button: the plus turns as you press, and springs back ---- */
-.fab .icon { transition: transform 0.45s var(--pop); }
+.fab .icon { transition: transform 0.26s var(--ease-out); }
 .fab:active .icon { transform: rotate(90deg) scale(0.85); transition-duration: 0.12s; }
 
 /* ---- Checking things off: stamp, ring burst, the tick draws itself ---- */
@@ -679,7 +679,7 @@ form.inline .num-in { flex: 0 1 92px; }
 }
 
 /* ---- Folding cards: the chevron springs, and the card's contents rise back in when opened ---- */
-.fold-btn { transition: transform 0.45s var(--pop), color 0.2s; }
+.fold-btn { transition: transform 0.26s var(--ease-out), color 0.2s; }
 .fold:not(.folded) > .card .card-head ~ *, .fold:not(.folded) > .card > :not(.card-head):not(:has(.card-head)) {
   animation: foldOpen 0.36s var(--ease-out) backwards;
 }
@@ -687,10 +687,10 @@ form.inline .num-in { flex: 0 1 92px; }
 
 /* ---- Sheets: spring up over a soft blur; contents cascade; they leave by dropping away ---- */
 .scrim { -webkit-backdrop-filter: blur(4px) saturate(0.85); backdrop-filter: blur(4px) saturate(0.85); animation: fade 0.28s var(--ease-out) both; }
-.sheet { animation: sheetSpring 0.55s var(--spring-soft) both; }
-@keyframes sheetSpring { from { transform: translateY(min(60%, 420px)) scale(0.97); opacity: 0.5; } }
-.sheet > :not(.grab-bar) { animation: stepIn 0.4s calc(0.08s + var(--n, 0) * 35ms) var(--ease-out) backwards; }
-.sheet .card::before { animation-delay: calc(var(--n, 0) * 35ms + 0.5s); }
+.sheet { animation: sheetSpring 0.42s cubic-bezier(0.32, 0.72, 0, 1) both; }
+@keyframes sheetSpring { from { transform: translateY(min(100%, 640px)); } }
+.sheet > :not(.grab-bar) { animation: stepIn 0.3s calc(0.04s + var(--n, 0) * 15ms) var(--ease-out) backwards; }
+.sheet .card::before { animation-delay: calc(var(--n, 0) * 15ms + 0.4s); }
 .sheet > :nth-child(3) { --n: 1; } .sheet > :nth-child(4) { --n: 2; } .sheet > :nth-child(5) { --n: 3; }
 .sheet > :nth-child(6) { --n: 4; } .sheet > :nth-child(7) { --n: 5; } .sheet > :nth-child(n + 8) { --n: 6; }
 .grab-bar { transition: width 0.3s var(--pop), background-color 0.2s; }
@@ -700,9 +700,9 @@ form.inline .num-in { flex: 0 1 92px; }
 .motion-ghost.scrim { animation: none; }
 
 /* ---- Toasts: spring up from the bottom with a slight tilt ---- */
-.toast { animation: toastSpring 0.5s var(--spring-soft) both; }
+.toast { animation: toastSpring 0.32s var(--ease-out) both; }
 @keyframes toastSpring {
-  0% { opacity: 0; transform: translate(-50%, 24px) scale(0.85) rotate(-2deg); }
+  0% { opacity: 0; transform: translate(-50%, 16px) scale(0.96); }
   60% { opacity: 1; }
   100% { transform: translate(-50%, 0); }
 }
@@ -747,7 +747,7 @@ form.inline .num-in { flex: 0 1 92px; }
 .vs { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; padding-bottom: 4px; }
 .vs b { font: var(--display-weight) 19px/1 var(--display); letter-spacing: -0.02em; }
 .vs span { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.vs.pos b { color: var(--mint-t); } .vs.neg b { color: var(--coral-t); }
+.vs.pos b { color: var(--mint-t); } .vs.neg b { color: var(--alert-t); }
 .tiles-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 10px; }
 .tiles-3 .tile { padding: 9px 10px; min-width: 0; }
 .tiles-3 .tile b { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1003,7 +1003,7 @@ form.inline .num-in { flex: 0 1 92px; }
 .stripe-line .icon { color: #c9c1ff; }
 .setup-details { margin-top: 10px; }
 .setup-details summary { cursor: pointer; color: var(--muted); font-weight: 700; font-size: 14px; }
-.stripe-card.has-error { border-color: color-mix(in srgb, var(--coral) 55%, var(--line)); }
+.stripe-card.has-error { border-color: color-mix(in srgb, var(--alert) 55%, var(--line)); }
 .stripe-err { margin: 0 0 8px; }
 .stripe-quiet { margin: 0 0 4px; }
 
@@ -1016,7 +1016,7 @@ form.inline .num-in { flex: 0 1 92px; }
 .guess-line i { width: 10px; height: 10px; border-radius: 3px; }
 
 /* Editing queue */
-.queue-card.has-late { border-color: color-mix(in srgb, var(--coral) 45%, var(--line)); }
+.queue-card.has-late { border-color: color-mix(in srgb, var(--alert) 45%, var(--line)); }
 .q-row-item { gap: 10px; padding: 0; }
 .q-check {
   flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0;
@@ -1027,7 +1027,7 @@ form.inline .num-in { flex: 0 1 92px; }
 @media (hover: hover) { .q-check:hover { color: var(--c); } }
 .due-tag { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--raised); font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .due-tag.soon { background: color-mix(in srgb, var(--sun) 18%, var(--raised)); color: var(--sun-t); }
-.due-tag.late { background: color-mix(in srgb, var(--coral) 18%, var(--raised)); color: var(--coral-t); }
+.due-tag.late { background: color-mix(in srgb, var(--alert) 18%, var(--raised)); color: var(--alert-t); }
 .due-tag.done { background: color-mix(in srgb, var(--mint) 16%, var(--raised)); color: var(--mint-t); }
 .edit-tag { color: var(--sun-t); }
 
@@ -1123,11 +1123,11 @@ p.banner { margin: 0; }
 .sore-dots i.on { background: var(--c); }
 .sore-chip.s1 { --c: var(--sun); }
 .sore-chip.s2 { --c: var(--tang, #ff9f4a); background: color-mix(in srgb, #ff9f4a 12%, var(--raised)); }
-.sore-chip.s3 { --c: var(--coral); background: color-mix(in srgb, var(--coral) 16%, var(--raised)); }
+.sore-chip.s3 { --c: var(--alert); background: color-mix(in srgb, var(--alert) 16%, var(--raised)); }
 .sore-chip.s1, .sore-chip.s2, .sore-chip.s3 { animation: chipPop 0.35s var(--spring) backwards; }
 .sore-chip.s1 .sore-word, .sore-chip.s2 .sore-word, .sore-chip.s3 .sore-word { color: var(--c); }
 @keyframes chipPop { 0% { transform: scale(0.92); } 60% { transform: scale(1.04); } 100% { transform: none; } }
-.sore-mini.s1 { border-color: var(--sun); } .sore-mini.s2 { border-color: #ff9f4a; } .sore-mini.s3 { border-color: var(--coral); }
+.sore-mini.s1 { border-color: var(--sun); } .sore-mini.s2 { border-color: #ff9f4a; } .sore-mini.s3 { border-color: var(--alert); }
 .toggle .icon { vertical-align: -3px; margin-right: 4px; color: var(--muted); }
 .sleep-row { flex-direction: column; align-items: flex-start; }
 .sleep-row .chips .chip { padding: 6px 12px; }
@@ -1136,7 +1136,7 @@ p.banner { margin: 0; }
 .adjust-card.compact { padding: 12px 14px; }
 .adj-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding-left: 12px; border-left: 3px solid var(--sun); font-size: 14px; }
 .adj-note:last-child { margin-bottom: 0; }
-.adj-note.k-back { border-color: var(--coral); }
+.adj-note.k-back { border-color: var(--alert); }
 .adj-note.k-sleep { border-color: var(--lilac); }
 .adj-note.k-bball, .adj-note.k-sore { border-color: #ff9f4a; }
 .adj-note.k-week { border-color: var(--sky); }
@@ -1197,13 +1197,13 @@ p.banner { margin: 0; }
 .done-set .set-n { background: var(--mint); color: #12301e; }
 .set-what { font-weight: 700; font-variant-numeric: tabular-nums; }
 .rir-tag { font-size: 12px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); }
-.rir-tag.r0 { color: var(--coral-t); }
+.rir-tag.r0 { color: var(--alert-t); }
 .rir-tag.r1 { color: var(--tang-t); }
 .rir-tag.r2, .rir-tag.r3 { color: var(--mint-t); }
 .rir-tag.r4 { color: var(--sky-t); }
 .set-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 4px 2px; }
 .set-edit .btn-row { margin-top: 2px; width: 100%; }
-.danger-mini { color: var(--coral-t); }
+.danger-mini { color: var(--alert-t); }
 .current-set { padding: 10px; border-radius: 14px; background: var(--grain-dark), color-mix(in srgb, var(--sun) 7%, var(--raised)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--sun) 55%, transparent); }
 .current-set .set-line.now { padding: 0; background: none; justify-content: space-between; }
 .current-set .set-n { background: var(--sun); color: var(--sun-ink); }
@@ -1231,7 +1231,7 @@ p.banner { margin: 0; }
 .pain { padding: 9px 0; border: 1.5px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--ink); font-weight: 800; font-size: 14px; }
 .pain.pok[aria-pressed='true'] { background: var(--mint); border-color: var(--mint); color: #12301e; }
 .pain.pmid[aria-pressed='true'] { background: #ff9f4a; border-color: #ff9f4a; color: #301a06; }
-.pain.phi[aria-pressed='true'] { background: var(--coral); border-color: var(--coral); color: #2d120c; }
+.pain.phi[aria-pressed='true'] { background: var(--alert); border-color: var(--alert); color: #2d120c; }
 .pain[aria-pressed='true'] { animation: chipPop 0.35s var(--spring) backwards; }
 .pr-list .icon { color: var(--sun-t); }
 .hist-ex .row-title { display: flex; flex-direction: column; gap: 2px; }
@@ -1247,7 +1247,7 @@ p.banner { margin: 0; }
 .bb-track { position: relative; height: 12px; border-radius: 6px; background: var(--raised); overflow: hidden; }
 .bb-band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--mint) 18%, transparent); }
 .bb-fill { position: absolute; left: 0; top: 2px; bottom: 2px; border-radius: 4px; transform-origin: left; animation: growX 0.7s calc(var(--i, 0) * 40ms) var(--spring) backwards; }
-.bb-fill.in { background: var(--mint); } .bb-fill.under { background: var(--sun); } .bb-fill.over { background: var(--coral); } .bb-fill.zero { background: none; }
+.bb-fill.in { background: var(--mint); } .bb-fill.under { background: var(--sun); } .bb-fill.over { background: var(--alert); } .bb-fill.zero { background: none; }
 .band-bars b { text-align: right; font-variant-numeric: tabular-nums; }
 @keyframes growX { from { transform: scaleX(0); } }
 .col-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; align-items: end; }
@@ -1267,7 +1267,7 @@ p.banner { margin: 0; }
 .back-strip { display: flex; align-items: flex-end; gap: 5px; height: 90px; }
 .bk { flex: 1; max-width: 26px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 700; }
 .bk i { display: block; width: 100%; height: var(--h); border-radius: 6px; background: var(--mint); transform-origin: bottom; animation: growY 0.6s var(--spring) backwards; }
-.bk.mid i { background: var(--sun); } .bk.hi i { background: var(--coral); }
+.bk.mid i { background: var(--sun); } .bk.hi i { background: var(--alert); }
 .hist-open { display: flex; flex-direction: column; gap: 2px; }
 
 /* Plan */
@@ -1320,7 +1320,6 @@ p.banner { margin: 0; }
 .rest-bar .mini { position: relative; }
 .rest-bar.ending .rest-clock { color: var(--sun-t); animation: blink 0.8s ease-in-out infinite; }
 /* With the timer up, the + button steps aside so they don't stack. */
-.app:has(.rest-bar) .fab { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
 .tab { position: relative; }
 .tab-live { position: absolute; top: 6px; right: calc(50% - 18px); width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 2px #1c1c1b; animation: blink 1.4s ease-in-out infinite; }
 
@@ -1414,7 +1413,7 @@ p.banner { margin: 0; }
 }
 .hx input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; opacity: 0.001; pointer-events: none; }
 :disabled > .hx, [aria-disabled='true'] > .hx { display: none; }
-.toggle input[switch] { width: auto; height: auto; }
+
 
 /* ---------- Warm-ups & stretches (Routines.jsx) ----------
    Each routine has its own hue: tiles get a tinted, grainy face and a colored icon puck; the
@@ -1625,10 +1624,27 @@ body { overflow-x: clip; }
 /* In the home-screen app (.home-screen, set in lib/viewport.js), the menu and everything else that stays put is placed on .app (exactly one
    screen tall, and never scrolled) instead of using position: fixed. iPhone can leave its fixed
    layer shifted up after the keyboard closes, which stranded the menu mid-screen. */
-.home-screen .app > :is(.tabbar, .fab, .toast, .clock-shade, .deep-pill, .notices, .rest-bar) { position: absolute !important; }
+.home-screen .app > :is(.tabbar, .toast, .clock-shade, .deep-pill, .notices, .rest-bar) { position: absolute !important; }
 .home-screen body::before, .home-screen body::after { position: absolute !important; inset: 0 0 auto !important; height: 100vh; height: 100lvh; }
 /* While the keyboard is up the menu stays out of the way, rather than riding up on top of it. */
-.kb-open .app > :is(.tabbar, .fab, .deep-pill, .notices, .rest-bar) { visibility: hidden; }
+.kb-open .app > :is(.tabbar, .deep-pill, .notices, .rest-bar) { visibility: hidden; }
+
+/* ---------- Swiping between pages (lib/swipe.js) ---------- */
+.pager { position: relative; }
+/* A page you swiped to arrives with your finger, so it skips its own entrance. */
+[data-swiped], [data-swiped] > *, [data-swiped] .fold, [data-swiped] .subview, [data-swiped] .subview > *, [data-swiped] .card::before, [data-swiped] .wx-chip::before { animation: none !important; }
+/* The copy of the page that's leaving. Anything already checked stays drawn. */
+.page-ghost { position: absolute !important; left: 0; margin: 0; pointer-events: none; }
+.page-ghost * { animation-delay: -10s !important; transition: none !important; }
+
+/* ---------- Bigger tap areas around small controls (they look the same) ---------- */
+.day, .grip, .task-open { position: relative; }
+.check::before, .grip::before, .fold-btn::before, .day::before, .task-open::before { content: ''; position: absolute; inset: -8px; }
+.check::before { inset: -10px; }
+.grip::before, .fold-btn::before { inset: -6px; }
+.day::before { inset: -12px -1px; }
+.task-open::before { inset: -11px 0; }
+.arrange-btn { min-height: 44px; }
 
 /* ---------- Protein: any amount, right on the card ---------- */
 .add-chip[aria-pressed='true'] .icon, .mc-add.other[aria-pressed='true'] .icon { transform: rotate(45deg); }
@@ -1652,3 +1668,27 @@ body { overflow-x: clip; }
 .cp-go .btn { flex: 1; }
 .cp-go .btn.cp-log { flex: 2; }
 @media (prefers-reduced-motion: reduce) { .cp { animation: none; } }
+
+.no-switch .toggle input[type='checkbox'] {
+  -webkit-appearance: none; appearance: none; flex: none; position: relative; width: 50px; height: 30px; margin: 0; border-radius: 999px; cursor: pointer;
+  background: var(--track, var(--raised)); box-shadow: inset 0 0 0 1.5px var(--dim); transition: background-color 0.2s;
+}
+.no-switch .toggle input[type='checkbox']::before { content: ''; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--dim); transition: transform 0.22s var(--ease-out), background-color 0.2s; }
+.no-switch .toggle input[type='checkbox']:checked { background: var(--sun); box-shadow: none; }
+.no-switch .toggle input[type='checkbox']:checked::before { transform: translateX(20px); background: var(--sun-ink); }
+/* ---------- Settings menu ---------- */
+.set-page { animation: fade 0.18s var(--ease-out) both; }
+.set-menu { list-style: none; margin: 16px 0 0; padding: 0; border-radius: 18px; background: var(--raised); overflow: hidden; }
+.set-menu li + li { border-top: 1px solid var(--line); }
+.set-menu button { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 60px; padding: 9px 14px; border: 0; background: none; color: var(--ink); text-align: left; }
+.set-menu button:active { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.set-menu span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.set-menu b { font-size: 16px; font-weight: 600; }
+.set-menu small { font-size: 13px; color: var(--muted); }
+.set-menu .icon:last-child { color: var(--dim); }
+
+/* Two pickers on one switch go on their own line under it. */
+.toggle:has(select + select) { flex-wrap: wrap; }
+.toggle:has(select + select) > span { flex: 1 1 calc(100% - 80px); }
+.toggle:has(select + select) input[type='checkbox'] { order: 1; }
+.toggle:has(select + select) select { order: 2; }

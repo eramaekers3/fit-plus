@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LOOKS, fontById } from '../lib/theme.js';
-import CustomizeSheet from './CustomizeSheet.jsx';
+import { LOOKS } from '../lib/theme.js';
+import CustomizePage from './CustomizeSheet.jsx';
 import { Icon, Sheet } from './ui.jsx';
 import {
   useSettings, saveSettings, useSyncStatus, sync, signIn, signUp, signOut, clearSample, eraseAll, recentlyDeleted, putMany,
@@ -12,66 +12,115 @@ import { DEFAULT_NOTIFY } from '../../api/_push-core.js';
 import { settingsVersions, recentChanges, restoreVersion, settingsSummary, kindName, labelOf, exportBackup } from '../lib/history.js';
 import { SplitPick } from '../views/PlanView.jsx';
 
+/**
+ * Settings is a short menu; each row opens a page in the same sheet, with Back in the corner.
+ * Changing the page moves the sheet back to its top.
+ */
 export default function SettingsSheet({ onClose }) {
   const s = useSettings();
   const st = useSyncStatus();
-  const [confirmErase, setConfirmErase] = useState(false);
+  const [page, setPage] = useState(null);
+  const top = useRef(null);
+  const signedIn = !!st.email;
+  const go = (p) => {
+    setPage(p);
+    const sheet = top.current && top.current.closest('.sheet');
+    if (sheet) sheet.scrollTop = 0;
+  };
+
+  const n = { ...DEFAULT_NOTIFY, ...(s.notify || {}) };
+  const reminders = ['rest', 'lift', 'stretch', 'weigh'].filter((k) => n[k]).length;
+  const PAGES = [
+    { id: 'look', icon: 'sun', title: 'Look', note: `${LOOKS.find((l) => l.id === s.look)?.name}, colors, fonts and Today cards` },
+    { id: 'notifications', icon: 'bell', title: 'Notifications', note: reminders ? `${reminders} reminder${reminders === 1 ? '' : 's'} on` : 'Off' },
+    { id: 'program', icon: 'plan', title: 'Program and body', note: 'Lift days, body weight and weekly goals' },
+    { id: 'backup', icon: 'back', title: 'Backup and data', note: 'History, backups and erase' },
+  ];
+  const here = PAGES.find((p) => p.id === page);
 
   return (
-    <Sheet title="Settings" onClose={onClose}>
-      <section className="set-sec">
-        <h3>Sync</h3>
-        {st.state === 'local' ? (
-          <p className="muted">
-            Sync isn’t set up yet, so everything saves on this device only. Add your Supabase keys to the <code>.env</code> file (or Vercel) to sync between your phone and laptop. The README walks through it.
-          </p>
-        ) : st.email ? (
+    <Sheet title={here ? here.title : 'Settings'} onClose={onClose} onBack={here && (() => go(null))}>
+      <div ref={top} key={page || 'menu'} className="set-page">
+        {!here && (
           <>
-            <p>Signed in as <b>{st.email}</b></p>
-            <p className="muted small">
-              {st.state === 'syncing' && 'Syncing…'}
-              {st.state === 'synced' && st.lastSynced && `Synced at ${new Date(st.lastSynced).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
-              {st.state === 'offline' && 'Offline. Changes will sync when you reconnect.'}
-              {st.state === 'error' && `Sync failed: ${st.error}`}
-            </p>
-            <div className="btn-row">
-              <button className="btn ghost" onClick={() => sync()}>Sync now</button>
-              <button className="btn ghost" onClick={() => signOut()}>Sign out</button>
-            </div>
+            <Account st={st} />
+            <ul className="set-menu">
+              {PAGES.map((p) => (
+                <li key={p.id}>
+                  <button onClick={() => go(p.id)}>
+                    <Icon name={p.icon} size={21} />
+                    <span><b>{p.title}</b><small>{p.note}</small></span>
+                    <Icon name="right" size={18} />
+                  </button>
+                </li>
+              ))}
+            </ul>
           </>
-        ) : (
-          <AuthForm />
         )}
-      </section>
-
-      <NotifySection signedIn={!!st.email} />
-
-      <LookSection />
-
-      <ProgramSection />
-
-      <HistorySection signedIn={!!st.email} />
-
-      <section className="set-sec">
-        <h3>Data</h3>
-        <div className="btn-row">
-          {s.sample && (
-            <button className="btn ghost" onClick={() => { clearSample(); toast('Sample data cleared'); }}>Clear sample data</button>
-          )}
-          <button
-            className={`btn ${confirmErase ? 'danger' : 'ghost'}`}
-            onClick={() => {
-              if (!confirmErase) return setConfirmErase(true);
-              eraseAll();
-              setConfirmErase(false);
-              toast('Everything erased');
-            }}
-          >
-            {confirmErase ? 'Tap again to erase everything' : 'Erase all data'}
-          </button>
-        </div>
-      </section>
+        {page === 'look' && <CustomizePage />}
+        {page === 'notifications' && <NotifySection signedIn={signedIn} />}
+        {page === 'program' && <ProgramSection />}
+        {page === 'backup' && (
+          <>
+            <HistorySection signedIn={signedIn} />
+            <DataSection s={s} />
+          </>
+        )}
+      </div>
     </Sheet>
+  );
+}
+
+function Account({ st }) {
+  return (
+    <section className="set-sec">
+      {st.state === 'local' ? (
+        <p className="muted">
+          Sync isn’t set up yet, so everything saves on this device only. Add your Supabase keys to the <code>.env</code> file (or Vercel) to sync between your phone and laptop. The README walks through it.
+        </p>
+      ) : st.email ? (
+        <>
+          <p>Signed in as <b>{st.email}</b></p>
+          <p className="muted small">
+            {st.state === 'syncing' && 'Syncing…'}
+            {st.state === 'synced' && st.lastSynced && `Synced at ${new Date(st.lastSynced).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+            {st.state === 'offline' && 'Offline. Changes will sync when you reconnect.'}
+            {st.state === 'error' && `Sync failed: ${st.error}`}
+          </p>
+          <div className="btn-row">
+            <button className="btn ghost" onClick={() => sync()}>Sync now</button>
+            <button className="btn ghost" onClick={() => signOut()}>Sign out</button>
+          </div>
+        </>
+      ) : (
+        <AuthForm />
+      )}
+    </section>
+  );
+}
+
+function DataSection({ s }) {
+  const [confirmErase, setConfirmErase] = useState(false);
+  return (
+    <section className="set-sec">
+      <h3>Data</h3>
+      <div className="btn-row">
+        {s.sample && (
+          <button className="btn ghost" onClick={() => { clearSample(); toast('Sample data cleared'); }}>Clear sample data</button>
+        )}
+        <button
+          className={`btn ${confirmErase ? 'danger' : 'ghost'}`}
+          onClick={() => {
+            if (!confirmErase) return setConfirmErase(true);
+            eraseAll();
+            setConfirmErase(false);
+            toast('Everything erased');
+          }}
+        >
+          {confirmErase ? 'Tap again to erase everything' : 'Erase all data'}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -119,25 +168,6 @@ function AuthForm() {
   );
 }
 
-function LookSection() {
-  const s = useSettings();
-  const [open, setOpen] = useState(false);
-  const look = LOOKS.find((l) => l.id === s.look) || LOOKS[0];
-  return (
-    <section className="set-sec">
-      <h3>Look</h3>
-      <button className="cus-open" onClick={() => setOpen(true)}>
-        <span>
-          <b>Customize</b>
-          <small>{look.name} · {fontById(s.headingFont).name} · colors, spacing, cards, logo</small>
-        </span>
-        <Icon name="right" size={18} />
-      </button>
-      {open && <CustomizeSheet onClose={() => setOpen(false)} />}
-    </section>
-  );
-}
-
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DOW_LONG = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const timeOptions = (fromH, toH) => Array.from({ length: (toH - fromH) * 4 + 1 }, (_, i) => fromH * 60 + i * 15);
@@ -177,13 +207,12 @@ function NotifySection({ signedIn }) {
 
   return (
     <section className="set-sec">
-      <h3>Notifications</h3>
       {state === 'install' && (
         <p className="muted small">On iPhone, notifications only work from the Home Screen app. In Safari, tap <b>Share → Add to Home Screen</b>, open fit+ from there, then come back here.</p>
       )}
       {state === 'unsupported' && <p className="muted small">This browser can’t receive notifications.</p>}
       {state === 'blocked' && <p className="muted small">Notifications are blocked for fit+. Turn them on in iPhone <b>Settings → Notifications → fit+</b>, then reopen the app.</p>}
-      {(state === 'off' || state === 'on') && !signedIn && <p className="muted small">Sign in above first, so notifications can reach this phone.</p>}
+      {(state === 'off' || state === 'on') && !signedIn && <p className="muted small">Sign in on the main Settings page first, so notifications can reach this phone.</p>}
       {(state === 'off' || state === 'on') && signedIn && (
         <div className="btn-row" style={{ marginTop: 0 }}>
           {state === 'off' ? (
@@ -259,7 +288,6 @@ function ProgramSection() {
   );
   return (
     <section className="set-sec">
-      <h3>Program & body</h3>
       <div className="form-grid">
         <label className="f full">
           Week 1 starts

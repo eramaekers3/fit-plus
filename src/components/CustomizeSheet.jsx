@@ -3,11 +3,11 @@ import { saveSettings, useSettings } from '../store.js';
 import { ACCENTS, BACKDROPS, CORNERS, FONTS, LOOKS, MODES, SPACINGS, fontById, loadAllFonts } from '../lib/theme.js';
 import { DEFAULT_LOGO, LOGO_COLORS } from '../lib/logo.js';
 import { todayCards } from '../lib/homeCards.js';
-import { ArrangeList, Switch } from './CardStack.jsx';
-import { LogoMark, Sheet } from './ui.jsx';
+import { ArrangeList } from './CardStack.jsx';
+import { LogoMark } from './ui.jsx';
 
-/** Everything about how the app looks, in one place. Changes show right away behind the sheet. */
-export default function CustomizeSheet({ onClose }) {
+/** Settings → Look: everything about how the app looks. Changes show right away behind the sheet. */
+export default function CustomizePage() {
   const s = useSettings();
   useEffect(loadAllFonts, []);
   const look = LOOKS.find((l) => l.id === s.look) || LOOKS[0];
@@ -24,9 +24,9 @@ export default function CustomizeSheet({ onClose }) {
   );
 
   return (
-    <Sheet title="Customize" onClose={onClose}>
+    <>
       <section className="set-sec">
-        <h3>Look</h3>
+        <h3>Style</h3>
         <div className="look-list" role="group" aria-label="Look">
           {LOOKS.map((l) => (
             <button key={l.id} className={`look-opt lo-${l.id}`} aria-pressed={look.id === l.id} onClick={() => saveSettings({ look: l.id })}>
@@ -81,10 +81,6 @@ export default function CustomizeSheet({ onClose }) {
           {pick('corners', CORNERS, 'Corners')}
           <h3>Background color</h3>
           {pick('backdrop', BACKDROPS, 'Background color')}
-          <div className="cus-row">
-            <span>Names under every tab</span>
-            <Switch on={!!s.tabNames} label="Names under every tab" onChange={(v) => saveSettings({ tabNames: v })} />
-          </div>
         </section>
       )}
 
@@ -98,7 +94,7 @@ export default function CustomizeSheet({ onClose }) {
         <h3>Logo and app icon</h3>
         <LogoColor />
       </section>
-    </Sheet>
+    </>
   );
 }
 

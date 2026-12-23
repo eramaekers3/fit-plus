@@ -22,6 +22,9 @@ export function LogoMark({ color, size = 30, className = 'logo-mark' }) {
 
 /* ---------- Icons ---------- */
 const paths = {
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
+  bell: <><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15l1.5-2Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></>,
+  back: <path d="M9 7 4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12" />,
   today: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></>,
   train: <><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" /></>,
   fuel: <><path d="M12 3.5c3 3.2 5.5 6.3 5.5 9.6a5.5 5.5 0 0 1-11 0c0-3.3 2.5-6.4 5.5-9.6Z" /><path d="M10 14.5a2 2 0 0 0 2 2" /></>,
@@ -104,7 +107,8 @@ function useVisibleArea() {
 // How many sheets are open; the page stays held until the last one closes.
 let openSheets = 0;
 
-export function Sheet({ title, onClose, children, top = false }) {
+/** onBack: for a page inside a sheet. Shows a back button where the close button goes. */
+export function Sheet({ title, onClose, onBack, children, top = false }) {
   const area = useVisibleArea();
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -144,10 +148,10 @@ export function Sheet({ title, onClose, children, top = false }) {
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title} ref={sheetRef}>
         <div className="grab-bar" aria-hidden="true" />
         <div className="sheet-head">
-          <h2>{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
-            <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>×</span>
+          <button className="icon-btn" onClick={onBack || onClose} aria-label={onBack ? 'Back' : 'Close'}>
+            {onBack ? <Icon name="left" /> : <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>×</span>}
           </button>
+          <h2>{title}</h2>
         </div>
         {children}
       </div>

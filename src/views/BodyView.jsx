@@ -26,7 +26,7 @@ export default function BodyView() {
     <>
       <header className="page-head">
         <h1>Body</h1>
-        <p>Sleep, weight and steps, shared with lifestyle+.</p>
+        {!ws.length && <p>Sleep, weight and steps, shared with lifestyle+.</p>}
       </header>
       <CardStack
         page="body"

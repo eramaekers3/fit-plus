@@ -9,6 +9,9 @@ import { seed } from './seed.js';
 import { installTapHaptics } from './lib/haptics.js';
 import { installViewportFix } from './lib/viewport.js';
 
+// iPhone draws its own switches. Anywhere it doesn't, styles.css draws one.
+if (!('switch' in HTMLInputElement.prototype)) document.documentElement.classList.add('no-switch');
+
 // First run on this device: show example data so every screen has something in it.
 if (isEmpty()) seed();
 initSync();

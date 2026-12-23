@@ -72,7 +72,7 @@ function TrainingPage() {
       <header className="page-head">
         <div className="eyebrow">Progress</div>
         <h1>{n} workout{n === 1 ? '' : 's'}</h1>
-        <p>Estimated maxes, weekly sets per muscle, your vertical, cardio and your back.</p>
+        {!n && <p>Estimated maxes, weekly sets per muscle, your vertical, cardio and your back.</p>}
       </header>
       <CardStack
         page="progress"

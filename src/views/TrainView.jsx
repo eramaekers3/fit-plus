@@ -296,7 +296,7 @@ function BodyCheck({ session }) {
         <div className="card-head"><h2>Recovery</h2></div>
         <label className="toggle">
           <span><Icon name="ball" size={16} /> Played basketball yesterday</span>
-          <input type="checkbox" checked={!!check.bball} onChange={(e) => set({ bball: e.target.checked })} />
+          <input type="checkbox" {...{ switch: '' }} checked={!!check.bball} onChange={(e) => set({ bball: e.target.checked })} />
         </label>
         <div className="toggle sleep-row">
           <span><Icon name="moon" size={16} /> Sleep last night</span>
@@ -981,7 +981,7 @@ function SwapSheet({ it, session, updItem, onClose }) {
       {it.slot && (
         <label className="toggle keep-toggle">
           <span>Use it every time{home ? ' at home' : ' at the gym'} <span className="muted small">— otherwise just today</span></span>
-          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+          <input type="checkbox" {...{ switch: '' }} checked={keep} onChange={(e) => setKeep(e.target.checked)} />
         </label>
       )}
     </Sheet>
