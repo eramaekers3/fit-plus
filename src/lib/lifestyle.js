@@ -10,16 +10,18 @@
 //
 // It also reads (never writes) two more things from lifestyle+ for the week plan on Today:
 // its settings (your Apple Calendar links and day hours) and your time blocks. And your recent
-// Apple Health workouts (basketball, runs, walks), which the nightly stretch builds from.
+// Apple Health workouts (basketball, runs, walks), which the nightly stretch builds from. And each
+// day's sleep and steps from Apple Health, for Progress → Body.
 import { useSyncExternalStore } from 'react';
 import { supabase } from '../supabase.js';
 import { onSynced, currentUserId } from '../store.js';
 import { idFor } from './ids.js';
 
-const KEY = 'fitplus.lifestyle.v3';
+const KEY = 'fitplus.lifestyle.v4';
+const V3_KEY = 'fitplus.lifestyle.v3'; // replaced by v4 (adds sleep and steps)
 const OLD_KEY = 'fitplus.lifestyleWeights'; // weights only; replaced by v2 (adds settings and blocks)
 const V2_KEY = 'fitplus.lifestyle.v2'; // replaced by v3 (adds Apple Health workouts)
-const KINDS = ['weight', 'block', 'settings', 'healthworkout'];
+const KINDS = ['weight', 'block', 'settings', 'healthworkout', 'health', 'healthsync'];
 const SETTINGS_ID = idFor('settings'); // lifestyle+'s settings record (same id scheme as fit+'s)
 const TABLE = 'records'; // lifestyle+'s table
 
@@ -28,8 +30,9 @@ function load() {
     const raw = JSON.parse(localStorage.getItem(KEY));
     if (raw && raw.rows) return { rows: raw.rows, pending: raw.pending || {}, lastPull: raw.lastPull || null, owner: raw.owner || null };
     // Coming from an older version: keep anything still waiting to send, pull everything fresh.
-    const v2 = JSON.parse(localStorage.getItem(V2_KEY));
+    const v2 = JSON.parse(localStorage.getItem(V3_KEY)) || JSON.parse(localStorage.getItem(V2_KEY));
     if (v2) {
+      localStorage.removeItem(V3_KEY);
       localStorage.removeItem(V2_KEY);
       return { rows: {}, pending: v2.pending || {}, lastPull: null, owner: v2.owner || null };
     }
@@ -48,6 +51,9 @@ let st = load();
 let list = [];
 let blocks = [];
 let healthWorkouts = [];
+let healthDays = [];
+let weighIns = [];
+let healthSync = null;
 let lsSettings = {};
 let linked = false; // true once a pull from lifestyle+ has worked on this device
 const listeners = new Set();
@@ -56,6 +62,9 @@ function rebuild() {
   const rows = Object.values(st.rows).filter((r) => !r.deleted);
   blocks = rows.filter((r) => r.kind === 'block' && r.date && r.end > r.start);
   healthWorkouts = rows.filter((r) => r.kind === 'healthworkout' && r.date);
+  healthDays = rows.filter((r) => r.kind === 'health' && r.date);
+  weighIns = rows.filter((r) => (r.kind || 'weight') === 'weight' && r.date && Number(r.lbs)).map((r) => ({ ...r, lbs: Number(r.lbs) }));
+  healthSync = rows.find((r) => r.kind === 'healthsync') || null;
   const set = st.rows[SETTINGS_ID];
   lsSettings = set && !set.deleted ? set : {};
   list = rows
@@ -97,6 +106,12 @@ const sub = (l) => {
 export const useLifestyleBlocks = () => useSyncExternalStore(sub, () => blocks);
 /** Recent Apple Health workouts (via lifestyle+): [{ id, date, start, end, minutes, type }]. */
 export const useHealthWorkouts = () => useSyncExternalStore(sub, () => healthWorkouts);
+/** Each day's sleep and steps from Apple Health: [{ date, sleepMin, bedMin, wakeMin, stages, segs, steps }]. */
+export const useHealthDays = () => useSyncExternalStore(sub, () => healthDays);
+/** Weigh-ins the way lifestyle+ stores them: [{ id, date, lbs }]. */
+export const useWeighIns = () => useSyncExternalStore(sub, () => weighIns);
+/** When Apple Health last sent something: { at }, or null. */
+export const useHealthSync = () => useSyncExternalStore(sub, () => healthSync);
 /** lifestyle+ settings: { calendars: [{ id, url }], dayStart, dayEnd, … } ({} until the first pull). */
 export const useLifestyleSettings = () => useSyncExternalStore(sub, () => lsSettings);
 
@@ -116,7 +131,7 @@ export async function syncWeights(session) {
   // Send waiting weigh-ins first, so a pull right after can't put an older value back.
   const waiting = Object.values(st.pending);
   if (waiting.length) {
-    const rows = waiting.map((w) => ({ id: w.id, user_id: uid, kind: 'weight', data: { id: w.id, date: w.date, lbs: w.lbs }, updated_at: w.updated_at, deleted: false }));
+    const rows = waiting.map((w) => ({ id: w.id, user_id: uid, kind: 'weight', data: { id: w.id, date: w.date, lbs: w.lbs }, updated_at: w.updated_at, deleted: !!w.deleted }));
     const { error } = await supabase.from(TABLE).upsert(rows);
     if (error) throw error;
     st.pending = {};
@@ -157,6 +172,17 @@ export function putLifestyleWeight(date, lbs) {
   const prev = st.rows[id] || {};
   st.rows[id] = { ...prev, id, kind: 'weight', date, lbs: Number(lbs), source: undefined, deleted: false };
   st.pending[id] = { id, date, lbs: Number(lbs), updated_at: new Date().toISOString() };
+  save();
+  emit();
+  if (currentUserId()) syncWeights({ user: { id: currentUserId() } }).catch(() => {});
+}
+
+/** Deletes a weigh-in (from lifestyle+ too, since it's the same list). */
+export function removeLifestyleWeight(id) {
+  const prev = st.rows[id];
+  if (!prev) return;
+  st.rows[id] = { ...prev, deleted: true };
+  st.pending[id] = { id, date: prev.date, lbs: Number(prev.lbs), updated_at: new Date().toISOString(), deleted: true };
   save();
   emit();
   if (currentUserId()) syncWeights({ user: { id: currentUserId() } }).catch(() => {});

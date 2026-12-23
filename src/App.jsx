@@ -30,6 +30,7 @@ const TABS = [
 
 const tabFromHash = () => {
   const h = window.location.hash.slice(1);
+  if (h === 'body') return 'progress'; // sleep, weight and steps live on the Progress tab
   return TABS.some((t) => t.id === h) ? h : 'today';
 };
 

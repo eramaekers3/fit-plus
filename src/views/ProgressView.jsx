@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSettings } from '../store.js';
 import { useSessions, useCardio, useVerts } from '../lib/data.js';
 import { e1Series, weekSummary, setsPerMuscle, sorePatterns, done } from '../lib/engine.js';
@@ -9,6 +9,7 @@ import { LineChart, BandBars, ColBars, MuscleGrid, Spark } from '../components/C
 import { useSkin } from '../lib/theme.js';
 import CardStack from '../components/CardStack.jsx';
 import { Icon } from '../components/ui.jsx';
+import BodyView from './BodyView.jsx';
 
 const MAIN_LIFTS = [
   { ex: 'trapbar', alts: [] },
@@ -16,7 +17,53 @@ const MAIN_LIFTS = [
   { ex: 'frontsquat', alts: ['ssbsquat'] },
 ];
 
+// Which page Progress was last on, so it comes back to the same one (this device only).
+const PAGE_KEY = 'fitplus.progressPage';
+const PAGES = [{ id: 'training', label: 'Training' }, { id: 'body', label: 'Body' }];
+const startPage = () => {
+  if (window.location.hash === '#body') return 'body';
+  try {
+    return localStorage.getItem(PAGE_KEY) === 'body' ? 'body' : 'training';
+  } catch {
+    return 'training';
+  }
+};
+
+/** Progress holds two pages: your training, and your body (sleep, weight, steps). #body opens straight to the second. */
 export default function ProgressView() {
+  const [page, setPage] = useState(startPage);
+  const [enter, setEnter] = useState(0);
+  useEffect(() => {
+    try {
+      localStorage.setItem(PAGE_KEY, page);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [page]);
+  useEffect(() => {
+    const onHash = () => window.location.hash === '#body' && setPage('body');
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const go = (p) => {
+    if (p === page) return;
+    setEnter(p === 'body' ? 1 : -1);
+    setPage(p);
+    history.replaceState(null, '', p === 'body' ? '#body' : '#progress');
+  };
+  return (
+    <>
+      <div className="seg progress-seg" role="group" aria-label="Training or body">
+        {PAGES.map((p) => <button key={p.id} aria-pressed={page === p.id} onClick={() => go(p.id)}>{p.label}</button>)}
+      </div>
+      <div className={`subview${enter ? (enter > 0 ? ' enter-next' : ' enter-prev') : ''}`} key={page}>
+        {page === 'body' ? <BodyView /> : <TrainingPage />}
+      </div>
+    </>
+  );
+}
+
+function TrainingPage() {
   const sessions = useSessions();
   const n = done(sessions).length;
   const half = useSkin() ? 'on' : undefined;
