@@ -9,8 +9,8 @@ enum AppConfig {
 }
 
 enum Features {
-    static func install(on web: Web) { Workouts.install(on: web) }
-    static func becameActive() {}
+    @MainActor static func install(on web: Web) { Workouts.install(on: web) }
+    @MainActor static func becameActive() {}
 }
 
 /// Saves finished workouts to Apple Health, unless your watch already recorded one at the time.
@@ -18,7 +18,7 @@ enum Workouts {
     private static let store = HKHealthStore()
     private static let type = HKObjectType.workoutType()
 
-    static func install(on web: Web) {
+    @MainActor static func install(on web: Web) {
         web.on("workout.state") { _ in
             guard HKHealthStore.isHealthDataAvailable() else { return "unavailable" }
             switch store.authorizationStatus(for: type) {
