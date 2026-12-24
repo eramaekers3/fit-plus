@@ -7,6 +7,7 @@ import { haptic } from './haptics.js';
 import { toast } from './toast.js';
 import { chime } from './chime.js';
 import { setPushTimer, clearPushTimer } from './push.js';
+import { isNative, tell } from './native.js';
 import { get, SETTINGS_ID } from '../store.js';
 
 const KEY = 'fitplus.rest';
@@ -35,6 +36,7 @@ const notify = () => ({ rest: true, sound: true, ...((get(SETTINGS_ID) || {}).no
 
 /** Tells the server when this rest ends (or that it was skipped). */
 function syncPush() {
+  showOnLockScreen();
   if (timer && notify().rest) {
     // "Next set" / "Bulgarian split squat · set 3 of 4"; after the last set, "Finish workout".
     setPushTimer('rest', timer.ends, {
@@ -44,6 +46,14 @@ function syncPush() {
     });
   } else clearPushTimer('rest');
 }
+
+/** In the iPhone app: the countdown on the Lock Screen and in the Dynamic Island. */
+function showOnLockScreen() {
+  if (!isNative) return;
+  if (!timer) return void tell('timer.end', { kind: 'rest' });
+  tell('timer.set', { kind: 'rest', symbol: 'timer', title: 'Rest', detail: timer.next ? `Next: ${timer.next}` : 'Last set done', startedAt: timer.ends - timer.total * 1000, endsAt: timer.ends });
+}
+if (!timer) showOnLockScreen(); // clear one left over from last time
 
 let alarm = null;
 function arm() {
@@ -55,6 +65,7 @@ function arm() {
     toast(timer && timer.next ? `Rest’s up · ${timer.next}` : 'Rest’s up');
     timer = null;
     save();
+    showOnLockScreen();
     emit();
   }, Math.max(0, timer.ends - Date.now()));
 }

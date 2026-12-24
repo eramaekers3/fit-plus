@@ -2,6 +2,7 @@
 // push_subscriptions table) with lifestyle+ and shoot+, so every row says which app it's for.
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
+import { isApns, sendApns } from './_apns.js';
 
 export const APP = 'fit';
 
@@ -41,8 +42,10 @@ export async function subsByUser(db, userId) {
 export async function sendTo(db, subs, note) {
   webpush.setVapidDetails(SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
   const payload = JSON.stringify({ title: note.title, body: note.body, url: note.url || '/', tag: note.tag || note.key });
+  const apple = await sendApns(subs.filter(isApns), note, note.ttl || 600);
+  for (const endpoint of apple.gone) await db.from('push_subscriptions').delete().eq('endpoint', endpoint);
   const results = await Promise.all(
-    subs.map(async (s) => {
+    subs.filter((s) => !isApns(s)).map(async (s) => {
       try {
         await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: note.ttl || 600, urgency: 'high' });
         return 1;
@@ -54,7 +57,7 @@ export async function sendTo(db, subs, note) {
       }
     })
   );
-  return results.reduce((a, b) => a + b, 0);
+  return results.reduce((a, b) => a + b, apple.sent);
 }
 
 /** Sends a note once: its key is claimed in push_log first, so a repeat tick can't send it again. */

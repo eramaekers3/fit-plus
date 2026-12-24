@@ -3,6 +3,7 @@
 // sends the rest timer (api/push-timers.js) and the daily reminders (api/push-tick.js) to it.
 import { useEffect, useState } from 'react';
 import { supabase } from '../supabase.js';
+import { isNative, nativePush, tell } from './native.js';
 
 export const APP = 'fit';
 const ON_KEY = 'fitplus.push';
@@ -41,7 +42,7 @@ async function registration() {
 }
 
 async function save(sub) {
-  const j = sub.toJSON();
+  const j = sub.toJSON ? sub.toJSON() : { endpoint: sub.endpoint, keys: sub };
   const { error } = await supabase.from('push_subscriptions').upsert({
     endpoint: j.endpoint,
     p256dh: j.keys.p256dh,
@@ -67,6 +68,13 @@ async function signedInSession() {
 /** Asks permission, subscribes this phone and saves it. Must be called from a tap. */
 export async function enablePush() {
   if (!(await signedInSession())) throw new Error('Sign in first so notifications can reach this phone.');
+  if (isNative) {
+    const phone = await nativePush.enable();
+    if (!phone) throw new Error('Notifications are blocked. Turn them on in iPhone Settings → Notifications → fit+.');
+    await save(phone);
+    setOn(true);
+    return;
+  }
   const perm = await Notification.requestPermission();
   if (perm !== 'granted') throw new Error('Notifications are blocked. Turn them on in iPhone Settings → Notifications → fit+.');
   const res = await fetch('/api/push');
@@ -81,6 +89,12 @@ export async function enablePush() {
 
 export async function disablePush() {
   setOn(false);
+  if (isNative) {
+    const endpoint = nativePush.address();
+    if (endpoint && supabase) await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+    nativePush.forget();
+    return;
+  }
   const reg = await registration();
   const sub = await reg.pushManager.getSubscription();
   if (!sub) return;
@@ -99,6 +113,7 @@ export async function sendTestPush() {
 export function usePushState() {
   const [state, setState] = useState(null);
   const refresh = async () => {
+    if (isNative) return setState(await nativePush.state());
     if (!pushSupported()) return setState(isIOS() && !isInstalled() ? 'install' : 'unsupported');
     if (Notification.permission === 'denied') return setState('blocked');
     try {
@@ -120,6 +135,10 @@ export function usePushState() {
 /** Keeps this phone's time zone current on the server (e.g. after travel). Mount once. */
 export function usePushKeepAlive(signedIn) {
   useEffect(() => {
+    if (signedIn && isNative) {
+      nativePush.state().then((s) => s === 'on' && nativePush.enable().then((phone) => phone && save(phone))).catch(() => {});
+      return;
+    }
     if (!signedIn || !pushSupported() || Notification.permission !== 'granted') return;
     navigator.serviceWorker
       .getRegistration()
@@ -136,6 +155,8 @@ export function usePushKeepAlive(signedIn) {
 
 /** Sets (or moves) a one-off notification. Quietly does nothing when notifications are off or offline. */
 export async function setPushTimer(key, fireAt, { title, body = '', url = '/' }) {
+  // The iPhone app rings by itself, with no server or signal needed.
+  if (isNative) return void tell('notify.set', { id: key, title, body, url, at: fireAt });
   if (!pushOn()) return;
   const session = await signedInSession();
   if (!session) return;
@@ -146,6 +167,7 @@ export async function setPushTimer(key, fireAt, { title, body = '', url = '/' })
 }
 
 export async function clearPushTimer(key) {
+  if (isNative) return void tell('notify.cancel', { ids: [key] });
   if (!pushOn() || !supabase) return;
   const session = await signedInSession();
   if (!session) return;
@@ -163,6 +185,11 @@ const inOrder = (fn) => (chain = chain.then(fn, fn));
 /** Replaces the run with these: [{ at: ms, title, body, url }]. */
 export function setPushTimers(prefix, list) {
   return inOrder(async () => {
+    if (isNative) {
+      await tell('notify.cancel', { prefix: `${prefix}-` });
+      for (const [i, t] of list.entries()) await tell('notify.set', { id: `${prefix}-${i}`, title: t.title, body: t.body || '', url: t.url || '/', at: t.at });
+      return;
+    }
     if (!pushOn() || !supabase) return;
     const session = await signedInSession();
     if (!session) return;

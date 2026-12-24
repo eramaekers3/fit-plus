@@ -6,6 +6,7 @@ import { EXERCISES, DAYS, dayIds, MUSCLES, warmupFor, WARM_MIN, isQuick, dayLabe
 import { todayISO, addDays, fmt } from '../lib/dates.js';
 import { newId } from '../lib/ids.js';
 import { startRest, stopRest } from '../lib/rest.js';
+import { tell } from '../lib/native.js';
 import { useTimeLeft, useWorkoutLength } from '../lib/pace.js';
 import { haptic } from '../lib/haptics.js';
 import { scrollToTop, scrollByY } from '../lib/scroller.js';
@@ -1031,6 +1032,8 @@ function FinishSheet({ session, onClose }) {
     const finished = { ...session, status: 'done', backPain: pain, trigger: pain > 3 ? trigger : '', text: notes.trim(), finishedAt: new Date().toISOString() };
     const prs = prsIn(finished, sessions);
     patch(session.id, { status: 'done', backPain: pain, trigger: finished.trigger, text: finished.text, finishedAt: finished.finishedAt, prs });
+    // In the iPhone app: to Apple Health, if that's on and your watch didn't already record it.
+    if (session.startedAt) tell('workout.save', { id: session.id, title: dayLabel(session.day), start: Date.parse(session.startedAt), end: Date.parse(finished.finishedAt) });
     // A weight you set by hand in Plan is used once, then the engine takes over again.
     const used = new Set(loggedItems.map((it) => it.ex));
     const nw = { ...(s.nextWeights || {}) };

@@ -7,6 +7,7 @@ import {
 } from '../store.js';
 import { toast } from '../lib/toast.js';
 import { weekStart, minToLabel } from '../lib/dates.js';
+import { ask, isNative } from '../lib/native.js';
 import { enablePush, disablePush, sendTestPush, usePushState } from '../lib/push.js';
 import { DEFAULT_NOTIFY } from '../../api/_push-core.js';
 import { settingsVersions, recentChanges, restoreVersion, settingsSummary, kindName, labelOf, exportBackup } from '../lib/history.js';
@@ -174,6 +175,27 @@ const timeOptions = (fromH, toH) => Array.from({ length: (toH - fromH) * 4 + 1 }
 // A real iPhone switch: it taps when you flip it.
 const sw = { switch: '' };
 
+/** In the iPhone app: finished workouts go to Apple Health. iOS keeps the on/off switch. */
+function SaveToHealth() {
+  const [state, setState] = useState('');
+  useEffect(() => {
+    ask('workout.state').then(setState, () => {});
+  }, []);
+  if (!state || state === 'unavailable') return null;
+  return (
+    <>
+      {state === 'off' && (
+        <div className="btn-row">
+          <button className="btn ghost" onClick={() => ask('workout.connect').then(setState, () => {})}>Save workouts to Apple Health</button>
+        </div>
+      )}
+      <p className="muted small">
+        {state === 'on' ? 'Finished workouts save to Apple Health, unless your watch already recorded one.' : state === 'denied' ? 'Apple Health is off for fit+. Turn it on in the Health app: your picture → Apps → fit+.' : 'Skips any your watch already recorded.'}
+      </p>
+    </>
+  );
+}
+
 function NotifySection({ signedIn }) {
   const s = useSettings();
   const n = { ...DEFAULT_NOTIFY, ...(s.notify || {}) };
@@ -226,6 +248,8 @@ function NotifySection({ signedIn }) {
         </div>
       )}
       {err && <p className="err">{err}</p>}
+
+      {isNative && <SaveToHealth />}
 
       <div className="toggles">
         <label className="toggle">
