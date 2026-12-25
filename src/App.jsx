@@ -9,6 +9,7 @@ import { useRest, addRest, stopRest, clock } from './lib/rest.js';
 import { useSessions } from './lib/data.js';
 import { scrollToTop } from './lib/scroller.js';
 import { usePushKeepAlive } from './lib/push.js';
+import { useLiveWorkout } from './lib/liveWorkout.js';
 import TodayView from './views/TodayView.jsx';
 import TrainView, { SessionSheet, SummarySheet } from './views/TrainView.jsx';
 import FuelView from './views/FuelView.jsx';
@@ -43,6 +44,7 @@ export default function App() {
   const s = useSettings();
   const sync = useSyncStatus();
   usePushKeepAlive(!!sync.email);
+  useLiveWorkout();
   const sheet = useOpenSheet();
   const sessions = useSessions();
   useTheme();

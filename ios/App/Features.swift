@@ -9,7 +9,10 @@ enum AppConfig {
 }
 
 enum Features {
-    @MainActor static func install(on web: Web) { Workouts.install(on: web) }
+    @MainActor static func install(on web: Web) {
+        Workouts.install(on: web)
+        WorkoutHub.shared.install(on: web)
+    }
     @MainActor static func becameActive() {}
 }
 
@@ -34,6 +37,8 @@ enum Workouts {
         web.on("workout.save") { args in
             guard store.authorizationStatus(for: type) == .sharingAuthorized, let id = args["id"] as? String,
                   let a = args["start"] as? Double, let b = args["end"] as? Double, b > a else { return "skipped" }
+            // Your watch is saving this one, with your heart rate.
+            if UserDefaults.standard.string(forKey: "watch.recorded") == id { return "already" }
             let start = Date(timeIntervalSince1970: a / 1000), end = Date(timeIntervalSince1970: b / 1000)
             let overlap = HKSampleQueryDescriptor(predicates: [.workout(HKQuery.predicateForSamples(withStart: start, end: end))], sortDescriptors: [], limit: 1)
             guard try await overlap.result(for: store).isEmpty else { return "already" }

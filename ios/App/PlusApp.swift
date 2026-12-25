@@ -6,7 +6,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         Notices.install(on: Web.shared)
-        TimerActivities.install(on: Web.shared)
         Features.install(on: Web.shared)
         return true
     }

@@ -9,6 +9,6 @@ enum Look {
 @main
 struct Widgets: WidgetBundle {
     var body: some Widget {
-        TimerWidget()
+        WorkoutWidget()
     }
 }

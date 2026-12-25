@@ -3,7 +3,9 @@
 A native app around the live site (fit-plus-sage.vercel.app). Changes to the site show up here without a new build; only changes in
 this folder need one. The site talks to the phone through `src/lib/native.js`, which does nothing in Safari.
 
-- The rest timer counts down on the Lock Screen and in the Dynamic Island, and rings from the phone itself, with no signal needed.
+- During a workout, the Lock Screen and Dynamic Island show your set. Tap how many reps you had left to log it; then they count down your rest.
+- Apple Watch: the same, plus heart rate and calories. Start the workout on your iPhone and it opens on your wrist.
+- `WatchShared/Workout.swift` decides what set is next for both. The page describes the workout to it and saves what comes back (`src/lib/liveWorkout.js`).
 - Finished workouts can be saved to Apple Health (Settings), unless your watch already recorded one.
 
 ## Getting it on your phone
