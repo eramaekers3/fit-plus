@@ -7,7 +7,7 @@ import WatchKit
 struct FitWatchApp: App {
     @WKApplicationDelegateAdaptor(Delegate.self) private var delegate
     @StateObject private var store = Store.shared
-    var body: some Scene { WindowGroup { Root().environmentObject(store) } }
+    var body: some Scene { WindowGroup { Root().environmentObject(store).themed(store.theme, .dark) } }
 }
 
 final class Delegate: NSObject, WKApplicationDelegate {
@@ -21,6 +21,8 @@ final class Store: NSObject, ObservableObject {
     static let shared = Store()
 
     @Published private(set) var board = Board() { didSet { UserDefaults.standard.set(try? Board.encoder.encode(board), forKey: "board") } }
+    /// The look picked on the iPhone.
+    @Published private(set) var theme = Theme.saved
     @Published private(set) var heart: Int?
     @Published private(set) var calories = 0
     @Published private(set) var recording = false
@@ -40,6 +42,7 @@ final class Store: NSObject, ObservableObject {
             }
             board.take(Workout(id: "demo", title: "Upper", items: [more("a", "Broad jump", 2, 3, 0, done: 2), bench, more("c", "Hip thrust", 3, 10, 205), more("d", "One-arm dumbbell row", 3, 12, 65), more("e", "Leg press", 3, 12, 270)]))
             if demo == "moved" { board.pick("d") }
+            theme.font = "fraunces"
             heart = 128
             calories = 214
             recording = true
@@ -98,6 +101,10 @@ final class Store: NSObject, ObservableObject {
     }
 
     fileprivate func fromPhone(_ context: [String: Any]) {
+        if let next = (context["theme"] as? Data).flatMap({ Theme($0) }), next != theme {
+            theme = next
+            next.save()
+        }
         let next = (context["workout"] as? Data).flatMap { try? Board.decoder.decode(Workout.self, from: $0) }
         let had = board.workout?.id
         board.take(next, got: context["got"] as? [String] ?? [])

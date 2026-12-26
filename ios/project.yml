@@ -14,7 +14,7 @@ targets:
   Plus:
     type: application
     platform: iOS
-    sources: [App, Shared, WatchShared]
+    sources: [App, Shared, WatchShared, Fonts]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.eramaekers.fitplus
@@ -26,6 +26,7 @@ targets:
         CFBundleDisplayName: "fit+"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIAppFonts: [PlusBricolageGrotesque800.ttf, PlusFigtree500.ttf, PlusFigtree600.ttf, PlusFraunces700.ttf, PlusFraunces700T.ttf, PlusGeist500.ttf, PlusGeist600.ttf, PlusInstrumentSerif400.ttf, PlusInstrumentSerif400T.ttf, PlusOutfit800.ttf, PlusSyne800.ttf, PlusUnbounded700.ttf]
         WKAppBoundDomains: [fit-plus-sage.vercel.app]
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
@@ -47,7 +48,7 @@ targets:
   PlusWidgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared, WatchShared]
+    sources: [Widgets, Shared, WatchShared, Fonts]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.eramaekers.fitplus.widgets
@@ -58,6 +59,7 @@ targets:
         CFBundleDisplayName: "fit+"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIAppFonts: [PlusBricolageGrotesque800.ttf, PlusFigtree500.ttf, PlusFigtree600.ttf, PlusFraunces700.ttf, PlusFraunces700T.ttf, PlusGeist500.ttf, PlusGeist600.ttf, PlusInstrumentSerif400.ttf, PlusInstrumentSerif400T.ttf, PlusOutfit800.ttf, PlusSyne800.ttf, PlusUnbounded700.ttf]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
         KeychainGroup: "$(AppIdentifierPrefix)com.eramaekers.fitplus.shared"
     entitlements:
@@ -68,7 +70,7 @@ targets:
     type: application
     platform: watchOS
     deploymentTarget: "11.0"
-    sources: [Watch, WatchShared]
+    sources: [Watch, WatchShared, Fonts]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.eramaekers.fitplus.watchkitapp
@@ -80,6 +82,7 @@ targets:
         CFBundleDisplayName: "fit+"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UIAppFonts: [PlusBricolageGrotesque800.ttf, PlusFigtree500.ttf, PlusFigtree600.ttf, PlusFraunces700.ttf, PlusFraunces700T.ttf, PlusGeist500.ttf, PlusGeist600.ttf, PlusInstrumentSerif400.ttf, PlusInstrumentSerif400T.ttf, PlusOutfit800.ttf, PlusSyne800.ttf, PlusUnbounded700.ttf]
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.eramaekers.fitplus
         WKBackgroundModes: [workout-processing]

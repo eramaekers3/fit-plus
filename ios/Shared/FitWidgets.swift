@@ -27,7 +27,6 @@ struct FitSnap: Codable {
 struct FitEntry: TimelineEntry {
     var date: Date
     var snap: FitSnap?
-    var tint: Color { Color(hex: snap?.accent, or: Look.tint) }
     /// The week it knows about is over.
     var stale: Bool { (snap?.days.last?.date ?? "") < Snap.day(date) }
 
@@ -83,29 +82,31 @@ struct FitWidgetView: View {
     @Environment(\.widgetRenderingMode) private var mode
     let entry: FitEntry
     var body: some View {
-        FitFace(entry: entry, family: family, flat: mode != .fullColor)
+        let theme = Theme.saved
+        FitFace(entry: entry, family: family)
+            .themed(theme, mode == .fullColor ? .page : .dark)
             .widgetURL(URL(string: "plus://open/#train"))
-            .containerBackground(for: .widget) { if family == .systemSmall || family == .systemMedium { Look.background } }
+            .containerBackground(for: .widget) { if family == .systemSmall || family == .systemMedium { Backdrop(theme: theme) } }
     }
 }
 
 struct FitFace: View {
+    @Environment(\.paint) private var paint
     let entry: FitEntry
     let family: WidgetFamily
-    var flat = false
 
     var body: some View {
         switch family {
         case .accessoryInline: Text(entry.snap?.next == nil || entry.stale ? entry.headline : "\(entry.headline) · \(entry.when ?? "this week")")
         case .accessoryCircular:
             let s = entry.stale ? nil : entry.snap
-            Gauge(value: Double(s?.done ?? 0), in: 0...Double(max(1, s?.total ?? 3))) { Image(systemName: "dumbbell.fill") } currentValueLabel: { Text("\(s?.done ?? 0)/\(s?.total ?? 3)").fontDesign(.rounded) }
+            Gauge(value: Double(s?.done ?? 0), in: 0...Double(max(1, s?.total ?? 3))) { Image(systemName: "dumbbell.fill") } currentValueLabel: { Text("\(s?.done ?? 0)/\(s?.total ?? 3)").font(paint.body(15, strong: true)) }
                 .gaugeStyle(.accessoryCircularCapacity).widgetAccentable()
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Label(entry.headline, systemImage: "dumbbell.fill").font(.system(.headline, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8).widgetAccentable()
-                Text(entry.detail).font(.system(.subheadline, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
-                if let s = entry.snap, !entry.stale { Text("\(s.done) of \(s.total) lifts this week").font(.system(.footnote, design: .rounded)).foregroundStyle(.secondary).lineLimit(1) }
+                Label(entry.headline, systemImage: "dumbbell.fill").font(paint.title(17)).lineLimit(1).minimumScaleFactor(0.8).widgetAccentable()
+                Text(entry.detail).font(paint.body(15)).lineLimit(1).minimumScaleFactor(0.8)
+                if let s = entry.snap, !entry.stale { Text("\(s.done) of \(s.total) lifts this week").font(paint.body(13)).foregroundStyle(.secondary).lineLimit(1) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .systemMedium:
@@ -116,30 +117,29 @@ struct FitFace: View {
                         ForEach(Array(items.prefix(5).enumerated()), id: \.offset) { _, item in
                             HStack(spacing: 6) {
                                 Text(item.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(item.plan).foregroundStyle(.white.opacity(0.62)).monospacedDigit().lineLimit(1).layoutPriority(1)
+                                Text(item.plan).foregroundStyle(paint.muted.color).monospacedDigit().lineLimit(1).layoutPriority(1)
                             }
                         }
-                        if items.count > 5 { Text("\(items.count - 5) more").foregroundStyle(.white.opacity(0.62)) }
+                        if items.count > 5 { Text("\(items.count - 5) more").foregroundStyle(paint.muted.color) }
                     }
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
+                    .font(paint.body(12.5))
                     .frame(maxWidth: .infinity)
                 }
             }
-            .foregroundStyle(.white)
-        default: main.foregroundStyle(.white)
+        default: main
         }
     }
 
     private var main: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Image(systemName: "dumbbell.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(entry.tint).widgetAccentable()
+                Image(systemName: "dumbbell.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(paint.tintWord).widgetAccentable()
                 Spacer()
-                if let s = entry.snap, !entry.stale { Text("\(s.done)/\(s.total)").font(.system(size: 14, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(.white.opacity(0.7)) }
+                if let s = entry.snap, !entry.stale { Text("\(s.done)/\(s.total)").font(paint.body(14, strong: true)).monospacedDigit().foregroundStyle(paint.muted.color) }
             }
             Spacer(minLength: 2)
-            Text(entry.headline).font(.system(size: 21, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
-            Text(entry.detail).font(.system(size: 13, weight: .medium, design: .rounded)).foregroundStyle(.white.opacity(0.7)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(entry.headline).font(paint.title(22)).lineLimit(2).minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
+            Text(entry.detail).font(paint.body(13)).foregroundStyle(paint.muted.color).lineLimit(1).minimumScaleFactor(0.75)
             Spacer(minLength: 4)
             week
         }
@@ -153,13 +153,13 @@ struct FitFace: View {
                 let lifted = day.done.contains("lift"), planned = day.date >= today && day.plan.contains { $0.type == "lift" }
                 VStack(spacing: 4) {
                     ZStack {
-                        Circle().fill(lifted ? entry.tint : .white.opacity(planned ? 0 : 0.12))
-                        if planned, !lifted { Circle().strokeBorder(entry.tint, lineWidth: 2) }
-                        if !lifted, !planned, !day.done.isEmpty { Circle().fill(entry.tint).frame(width: 5, height: 5) }
+                        Circle().fill(lifted ? paint.tint : planned ? .clear : paint.track)
+                        if planned, !lifted { Circle().strokeBorder(paint.tint, lineWidth: 2) }
+                        if !lifted, !planned, !day.done.isEmpty { Circle().fill(paint.tint).frame(width: 5, height: 5) }
                     }
                     .frame(width: 13, height: 13)
                     .widgetAccentable(lifted || planned)
-                    Text(["M", "T", "W", "T", "F", "S", "S"][i % 7]).font(.system(size: 10, weight: day.date == today ? .heavy : .medium, design: .rounded)).foregroundStyle(.white.opacity(day.date == today ? 1 : 0.55))
+                    Text(["M", "T", "W", "T", "F", "S", "S"][i % 7]).font(paint.body(10.5, strong: day.date == today)).foregroundStyle(day.date == today ? paint.ink.color : paint.muted.color)
                 }
                 .frame(maxWidth: .infinity)
             }

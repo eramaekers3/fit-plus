@@ -19,6 +19,8 @@ struct WorkoutAttributes: ActivityAttributes {
         /// Resting until then.
         var restStart: Date?
         var restEnds: Date?
+        /// The app's look when it was last updated.
+        var theme: Theme?
     }
     var title: String
 }

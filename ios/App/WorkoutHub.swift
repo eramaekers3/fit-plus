@@ -112,6 +112,12 @@ final class WorkoutHub: NSObject {
 
     // MARK: Lock Screen and Dynamic Island
 
+    /// A new look: draws the card again, and sends it to the watch.
+    func restyle() async {
+        await show()
+        tellWatch()
+    }
+
     private func show() async {
         guard let workout = board.workout else {
             for a in Activity<WorkoutAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
@@ -122,7 +128,7 @@ final class WorkoutHub: NSObject {
         let state = WorkoutAttributes.ContentState(
             key: item?.key ?? "", name: item?.name ?? "Workout done", setNumber: item.map { board.count($0) + 1 } ?? 0, setLabel: board.setLabel, target: board.target,
             jump: item?.jump ?? false, aim: item?.rir, canLog: board.canLog, finished: item == nil, done: board.setsDone, total: board.setsTotal,
-            restStart: resting?.start, restEnds: resting?.ends
+            restStart: resting?.start, restEnds: resting?.ends, theme: ThemeBridge.now
         )
         // Goes stale the moment the rest is over, which is what brings the set back up without the app running.
         let content = ActivityContent(state: state, staleDate: resting?.ends)
@@ -139,6 +145,7 @@ final class WorkoutHub: NSObject {
         let session = WCSession.default
         guard session.activationState == .activated, session.isWatchAppInstalled else { return }
         var context: [String: Any] = ["got": got, "sent": Date().timeIntervalSince1970]
+        context["theme"] = ThemeBridge.now.data
         if let merged = board.merged, let data = try? Board.encoder.encode(merged) { context["workout"] = data }
         if let rest = board.rest, let data = try? Board.encoder.encode(rest) { context["rest"] = data }
         try? session.updateApplicationContext(context)

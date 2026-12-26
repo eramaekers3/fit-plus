@@ -13,6 +13,7 @@ enum Features {
         Workouts.install(on: web)
         WorkoutHub.shared.install(on: web)
         WidgetBridge.install(on: web)
+        ThemeBridge.install(on: web) { _ in await WorkoutHub.shared.restyle() }
     }
     @MainActor static func becameActive() {}
 }

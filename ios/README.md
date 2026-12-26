@@ -9,6 +9,10 @@ this folder need one. The site talks to the phone through `src/lib/native.js`, w
 - Finished workouts can be saved to Apple Health (Settings), unless your watch already recorded one.
 - Widgets: your next workout and week, for the Home Screen and Lock Screen (`Shared/FitWidgets.swift`, fed by `src/lib/widget.js`).
 
+The look: the site sends what's picked in Customize (`theme.set`, from `src/lib/theme.js`), and `Theme.swift` turns it into the colors, fonts and
+corners everything outside the page is drawn with. It copies the numbers in `src/looks.css`, so a change there needs one here too. The file is
+the same in all four apps. The fonts in `Fonts/` are open source (`FONT-LICENSES.txt`), renamed so they can't clash with others.
+
 ## Getting it on your phone
 
 One time, with an Apple Developer membership:

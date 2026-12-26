@@ -2,18 +2,13 @@ import ActivityKit
 import AppIntents
 import SwiftUI
 
-enum Look {
-    static let tint = Color(red: 1, green: 0.81, blue: 0.36)
-    static let onTint = Color(red: 0.08, green: 0.08, blue: 0.1)
-    static let background = Color(red: 0.149, green: 0.149, blue: 0.141)
-}
-
 extension WorkoutAttributes.ContentState {
     func isResting(over: Bool) -> Bool { restEnds != nil && !over }
 }
 
 /// Your set, or your rest.
 struct WorkoutCard: View {
+    @Environment(\.paint) private var paint
     let state: WorkoutAttributes.ContentState
     let over: Bool
 
@@ -25,8 +20,8 @@ struct WorkoutCard: View {
 
     private func title(_ a: String, _ b: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(a).font(.headline).lineLimit(1)
-            Text(b).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            Text(a).font(paint.title(18)).lineLimit(1).minimumScaleFactor(0.75)
+            Text(b).font(paint.body(14)).foregroundStyle(paint.muted.color).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -36,24 +31,24 @@ struct WorkoutCard: View {
             HStack(spacing: 8) {
                 title(state.name, state.setLabel)
                 Button(intent: ChangeReps(by: -1)) { Image(systemName: "minus") }.buttonStyle(Round()).accessibilityLabel("One rep less")
-                Text(state.target).font(.system(.title3, design: .rounded).weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
+                Text(state.target).font(paint.body(19, strong: true)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).layoutPriority(1)
                 Button(intent: ChangeReps(by: 1)) { Image(systemName: "plus") }.buttonStyle(Round()).accessibilityLabel("One rep more")
             }
             if !state.canLog {
-                Text("Pick a starting weight in fit+").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 40)
+                Text("Pick a starting weight in fit+").font(paint.body(14)).foregroundStyle(paint.muted.color).frame(maxWidth: .infinity, minHeight: 40)
             } else if state.jump {
-                Button(intent: LogSet(key: state.key, set: state.setNumber, rir: -1)) { Text("Log set") }.buttonStyle(Chip(main: true))
+                Button(intent: LogSet(key: state.key, set: state.setNumber, rir: -1)) { Text("Log set") }.buttonStyle(PillButton(main: true, height: 42))
             } else {
                 // One tap logs the set, with how many reps you had left.
                 HStack(spacing: 6) {
                     ForEach(0..<5) { r in
                         Button(intent: LogSet(key: state.key, set: state.setNumber, rir: r)) {
                             VStack(spacing: 0) {
-                                Text(r == 4 ? "4+" : "\(r)").font(.system(.body, design: .rounded).weight(.bold))
-                                Text("left").font(.system(size: 10))
+                                Text(r == 4 ? "4+" : "\(r)").font(paint.title(18))
+                                Text("left").font(paint.body(10))
                             }
                         }
-                        .buttonStyle(Chip(main: aims(r)))
+                        .buttonStyle(LeftChip(color: LeftChip.colors[r], aim: aims(r)))
                         .accessibilityLabel("Log set, \(r == 4 ? "4 or more" : "\(r)") reps left")
                     }
                 }
@@ -69,31 +64,45 @@ struct WorkoutCard: View {
             HStack {
                 title("Rest", state.finished ? "Last set done" : "Next: \(state.name) · \(state.target)")
                 Text(timerInterval: start...end, countsDown: true)
-                    .font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 100, alignment: .trailing)
+                    .font(paint.clock(32)).minimumScaleFactor(0.55).lineLimit(1).multilineTextAlignment(.trailing).frame(maxWidth: 100, alignment: .trailing)
             }
-            ProgressView(timerInterval: start...end, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() }).tint(Look.tint)
+            ProgressView(timerInterval: start...end, countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() }).tint(paint.tint)
             HStack(spacing: 8) {
-                Button(intent: AddRest()) { Text("+30 s") }.buttonStyle(Chip())
-                Button(intent: SkipRest()) { Text("Skip rest") }.buttonStyle(Chip(main: true))
+                Button(intent: AddRest()) { Text("+30 s") }.buttonStyle(PillButton(height: 42))
+                Button(intent: SkipRest()) { Text("Skip rest") }.buttonStyle(PillButton(main: true, height: 42))
             }
         }
     }
 }
 
-private struct Chip: ButtonStyle {
-    var main = false
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.subheadline.weight(.semibold))
-            .frame(maxWidth: .infinity, minHeight: 42)
-            .foregroundStyle(main ? Color(red: 0.11, green: 0.08, blue: 0.03) : .white)
-            .background(main ? Look.tint : Color(white: 0.24), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .opacity(configuration.isPressed ? 0.6 : 1)
+/// How many reps you had left, in the page's colors: coral for none, up to blue. The ones to aim for are filled.
+private struct LeftChip: ButtonStyle {
+    static let colors = [RGB(0xff8f7a), RGB(0xff9f4a), RGB(0x7fdca0), RGB(0x7fdca0), RGB(0x7cc4ff)]
+    let color: RGB
+    let aim: Bool
+    func makeBody(configuration: Configuration) -> some View { Face(color: color, aim: aim, configuration: configuration) }
+    private struct Face: View {
+        @Environment(\.paint) private var paint
+        let color: RGB
+        let aim: Bool
+        let configuration: ButtonStyleConfiguration
+        var body: some View {
+            configuration.label
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .foregroundStyle(aim ? RGB(0x15181c).color : paint.ink.color)
+                .background(aim ? color.color : color.mix(0.24, paint.surface).color, in: RoundedRectangle(cornerRadius: paint.corner(16), style: .continuous))
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        }
     }
 }
 private struct Round: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.subheadline.weight(.bold)).frame(width: 34, height: 34).background(Color(white: 0.24), in: Circle()).opacity(configuration.isPressed ? 0.6 : 1)
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+    private struct Face: View {
+        @Environment(\.paint) private var paint
+        let configuration: ButtonStyleConfiguration
+        var body: some View {
+            configuration.label.font(.system(size: 15, weight: .bold)).frame(width: 34, height: 34).background(paint.button, in: Circle()).opacity(configuration.isPressed ? 0.6 : 1)
+        }
     }
 }
 
@@ -101,21 +110,25 @@ private struct Round: ButtonStyle {
 struct CardPreview: View {
     static let demo = WorkoutAttributes.ContentState(key: "b", name: "Bench press", setNumber: 3, setLabel: "Set 3 of 4", target: "185 lb × 6", jump: false, aim: 2, canLog: true, finished: false, done: 9, total: 18)
     static let rest = WorkoutAttributes.ContentState(key: "b", name: "Bench press", setNumber: 3, setLabel: "Set 3 of 4", target: "185 lb × 6", jump: false, aim: 2, canLog: true, finished: false, done: 9, total: 18, restStart: Date(timeIntervalSinceNow: -66), restEnds: Date(timeIntervalSinceNow: 84))
+    static let mine: Theme = { var t = Theme(); t.mode = "dark"; t.font = "fraunces"; return t }()
+    static let light: Theme = { var t = mine; t.mode = "light"; return t }()
+    private func card(_ t: Theme) -> some View {
+        WorkoutCard(state: Self.demo, over: false).padding(.horizontal, 16).padding(.vertical, 14).themed(t).background { Backdrop(theme: t) }.clipShape(RoundedRectangle(cornerRadius: 26))
+    }
+    private func week(_ t: Theme, _ f: WidgetFamily) -> some View {
+        FitFace(entry: FitEntry(date: .now, snap: .sample), family: f).padding(16).frame(width: f == .systemMedium ? 338 : 158, height: 158).themed(t).background { Backdrop(theme: t) }.clipShape(RoundedRectangle(cornerRadius: 24))
+    }
     var body: some View {
-        VStack(spacing: 24) {
-            WorkoutCard(state: Self.demo, over: false).padding(16).background(Look.background, in: RoundedRectangle(cornerRadius: 26))
-            WorkoutCard(state: Self.rest, over: false).padding(16).background(.black, in: RoundedRectangle(cornerRadius: 40))
-            FitFace(entry: FitEntry(date: .now, snap: .sample), family: .systemMedium).frame(width: 332, height: 138).padding(16).background(Look.background, in: RoundedRectangle(cornerRadius: 26))
-            HStack(spacing: 24) {
-                FitFace(entry: FitEntry(date: .now, snap: .sample), family: .systemSmall).frame(width: 138, height: 138).padding(16).background(Look.background, in: RoundedRectangle(cornerRadius: 26))
-                FitFace(entry: FitEntry(date: .now, snap: .sample), family: .accessoryRectangular).frame(width: 160, height: 66)
-            }
+        VStack(spacing: 10) {
+            card(Self.mine)
+            card(Self.light)
+            WorkoutCard(state: Self.rest, over: false).padding(16).themed(Self.mine, .dark).background(.black, in: RoundedRectangle(cornerRadius: 40))
+            week(Self.mine, .systemMedium)
+            HStack(spacing: 22) { week(Self.mine, .systemSmall); week(Self.light, .systemSmall) }
         }
-        .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(white: 0.35))
-        .environment(\.colorScheme, .dark)
     }
 }
 #endif
