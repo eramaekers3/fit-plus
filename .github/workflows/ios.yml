@@ -94,7 +94,8 @@ jobs:
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl install "$id" build/dd/Build/Products/Debug-watchsimulator/PlusWatch.app
           for screen in 1 moved rest; do
-            SIMCTL_CHILD_PLUS_DEMO=$screen xcrun simctl launch --terminate-running-process "$id" com.eramaekers.fitplus.watchkitapp
+            # A busy Mac sometimes refuses the first try.
+            SIMCTL_CHILD_PLUS_DEMO=$screen xcrun simctl launch --terminate-running-process "$id" com.eramaekers.fitplus.watchkitapp || { sleep 30; SIMCTL_CHILD_PLUS_DEMO=$screen xcrun simctl launch --terminate-running-process "$id" com.eramaekers.fitplus.watchkitapp; }
             sleep 30
             xcrun simctl io "$id" screenshot build/watch.png
             sips -s format jpeg -s formatOptions 70 -Z 500 build/watch.png --out build/small.jpg >/dev/null
