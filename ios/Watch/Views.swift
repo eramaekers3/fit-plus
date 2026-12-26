@@ -149,6 +149,8 @@ struct SetView: View {
             }
         }
         .padding(.top, 6)
+        .padding(.bottom, 10)
+        .ignoresSafeArea(.container, edges: .bottom)
         .sheet(isPresented: $asking) {
             RepsLeft(aim: item.rir) { rir in asking = false; store.log(rir: rir) }
         }
@@ -156,7 +158,7 @@ struct SetView: View {
 
     private func value(_ text: String, _ which: Field, _ name: String, unit: String) -> some View {
         VStack(spacing: -2) {
-            Text(text).font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Look.tint)
+            Text(text).font(.system(size: 38, weight: .bold, design: .rounded)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(Look.tint)
             Text(unit).font(.system(.caption2, design: .rounded)).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 4)
