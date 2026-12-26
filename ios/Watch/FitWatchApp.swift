@@ -35,7 +35,11 @@ final class Store: NSObject, ObservableObject {
         #if DEBUG
         if let demo = ProcessInfo.processInfo.environment["PLUS_DEMO"] {
             let bench = Workout.Item(key: "b", name: "Bench press", kind: "main", sets: 4, reps: 6, w: 185, bw: false, step: 5, rest: 150, ss: nil, rir: 2, unit: "reps", log: [Workout.Done(id: "1"), Workout.Done(id: "2")])
-            board.take(Workout(id: "demo", title: "Upper", items: [bench]))
+            func more(_ key: String, _ name: String, _ sets: Int, _ reps: Int, _ w: Double, done: Int = 0) -> Workout.Item {
+                Workout.Item(key: key, name: name, kind: "acc", sets: sets, reps: reps, w: w, bw: false, step: 5, rest: 90, ss: nil, rir: 1, unit: "reps", log: (0..<done).map { Workout.Done(id: "\(key)\($0)", w: w, reps: reps, rir: 1) })
+            }
+            board.take(Workout(id: "demo", title: "Upper", items: [more("a", "Broad jump", 2, 3, 0, done: 2), bench, more("c", "Hip thrust", 3, 10, 205), more("d", "One-arm dumbbell row", 3, 12, 65), more("e", "Leg press", 3, 12, 270)]))
+            if demo == "moved" { board.pick("d") }
             heart = 128
             calories = 214
             recording = true
@@ -60,7 +64,13 @@ final class Store: NSObject, ObservableObject {
     }
     func set(reps: Int) { board.reps = max(1, reps) }
     func set(weight: Double) { board.weight = max(0, weight) }
-    func pick(_ key: String) { board.pick(key); board.rest = nil }
+    /// Go to an exercise. A rest keeps running: it's time to walk over there.
+    func pick(_ key: String) {
+        guard key != board.current?.key else { return }
+        board.pick(key)
+        WKInterfaceDevice.current().play(.click)
+        send(["pick": key])
+    }
 
     func changeRest(_ by: Double?) {
         if let by, var rest = board.rest { rest.ends.addTimeInterval(by); rest.total += by; board.rest = rest } else { board.rest = nil }
@@ -83,8 +93,8 @@ final class Store: NSObject, ObservableObject {
     private func send(_ info: [String: Any]) {
         let phone = WCSession.default
         if phone.isReachable { phone.sendMessage(info, replyHandler: nil) }
-        // A rest change is only worth telling now.
-        if info["rest"] == nil { phone.transferUserInfo(info) }
+        // A rest change, or where you are, is only worth telling now.
+        if info["rest"] == nil, info["pick"] == nil { phone.transferUserInfo(info) }
     }
 
     fileprivate func fromPhone(_ context: [String: Any]) {

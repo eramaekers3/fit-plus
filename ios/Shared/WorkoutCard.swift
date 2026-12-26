@@ -105,6 +105,11 @@ struct CardPreview: View {
         VStack(spacing: 24) {
             WorkoutCard(state: Self.demo, over: false).padding(16).background(Look.background, in: RoundedRectangle(cornerRadius: 26))
             WorkoutCard(state: Self.rest, over: false).padding(16).background(.black, in: RoundedRectangle(cornerRadius: 40))
+            FitFace(entry: FitEntry(date: .now, snap: .sample), family: .systemMedium).frame(width: 332, height: 138).padding(16).background(Look.background, in: RoundedRectangle(cornerRadius: 26))
+            HStack(spacing: 24) {
+                FitFace(entry: FitEntry(date: .now, snap: .sample), family: .systemSmall).frame(width: 138, height: 138).padding(16).background(Look.background, in: RoundedRectangle(cornerRadius: 26))
+                FitFace(entry: FitEntry(date: .now, snap: .sample), family: .accessoryRectangular).frame(width: 160, height: 66)
+            }
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)

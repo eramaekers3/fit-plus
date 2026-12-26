@@ -93,7 +93,7 @@ jobs:
           if [ -z "$id" ]; then echo "::notice::No watch simulator on this Mac; the watch app was built but not opened."; exit 0; fi
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl install "$id" build/dd/Build/Products/Debug-watchsimulator/PlusWatch.app
-          for screen in 1 rest; do
+          for screen in 1 moved rest; do
             SIMCTL_CHILD_PLUS_DEMO=$screen xcrun simctl launch --terminate-running-process "$id" com.eramaekers.fitplus.watchkitapp
             sleep 30
             xcrun simctl io "$id" screenshot build/watch.png

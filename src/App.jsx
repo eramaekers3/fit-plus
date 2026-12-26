@@ -10,6 +10,8 @@ import { useSessions } from './lib/data.js';
 import { scrollToTop } from './lib/scroller.js';
 import { usePushKeepAlive } from './lib/push.js';
 import { useLiveWorkout } from './lib/liveWorkout.js';
+import WidgetFeed from './lib/widget.js';
+import { isNative } from './lib/native.js';
 import TodayView from './views/TodayView.jsx';
 import TrainView, { SessionSheet, SummarySheet } from './views/TrainView.jsx';
 import FuelView from './views/FuelView.jsx';
@@ -174,6 +176,7 @@ export default function App() {
       {sheet && sheet.type === 'vert' && <VertSheet key={sheet.key} onClose={closeSheet} />}
       <Suspense fallback={null}>{settings && <SettingsSheet onClose={() => setSettings(false)} />}</Suspense>
       <Toaster />
+      {isNative && <WidgetFeed />}
     </div>
   );
 }

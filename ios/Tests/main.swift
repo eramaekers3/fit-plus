@@ -31,6 +31,25 @@ check(other.mine.isEmpty && other.setsDone == 8, "merged \(other.setsDone)")
 // Removed on the phone after it was taken in: it doesn't come back.
 b.take(b.workout, got: b.mine.map(\.id))
 check(b.mine.isEmpty && b.setsDone == 0, "a removed set came back")
+// Moving around by hand.
+b.take(Workout(id: "m", title: "Lower", items: [item("a", sets: 2), item("b", sets: 2, ss: "A"), item("c", sets: 2, ss: "A"), item("d", sets: 1)]))
+b.pick("c")
+check(b.current?.key == "c", "picking the second half of a superset gave \(b.current?.key ?? "nothing")")
+check(b.neighbor(1)?.key == "d" && b.neighbor(-1)?.key == "b", "neighbors")
+_ = b.log(rir: 2)
+check(b.current?.key == "b" && b.rest != nil, "after c, its partner b should be next, with a rest")
+b.pick("a")
+check(b.current?.key == "a" && b.rest != nil, "moving on during a rest should keep the rest")
+check(b.neighbor(-1) == nil, "nothing before the first")
+b.weight = 135
+b.pick("a")
+check(b.nextWeight == 135, "picking the one you're on should keep what you dialed in")
+var phone = b.merged!
+b.take(phone)
+check(b.current?.key == "a", "its own sets coming back moved it")
+phone.items[3].log = [Workout.Done(id: "p")]
+b.take(phone)
+check(b.current?.key != "a" || b.picked == nil, "a set on the phone should let go of the pick")
 b.take(nil)
 check(b.current == nil && b.workout == nil, "still open")
 

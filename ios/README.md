@@ -7,6 +7,7 @@ this folder need one. The site talks to the phone through `src/lib/native.js`, w
 - Apple Watch: the same, plus heart rate and calories. Start the workout on your iPhone and it opens on your wrist.
 - `WatchShared/Workout.swift` decides what set is next for both. The page describes the workout to it and saves what comes back (`src/lib/liveWorkout.js`).
 - Finished workouts can be saved to Apple Health (Settings), unless your watch already recorded one.
+- Widgets: your next workout and week, for the Home Screen and Lock Screen (`Shared/FitWidgets.swift`, fed by `src/lib/widget.js`).
 
 ## Getting it on your phone
 

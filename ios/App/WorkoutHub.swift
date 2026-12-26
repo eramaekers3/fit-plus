@@ -156,6 +156,10 @@ final class WorkoutHub: NSObject {
     private func fromWatch(_ info: [String: Any]) async {
         if let id = info["recording"] as? String { UserDefaults.standard.set(id, forKey: "watch.recorded") }
         if let data = info["set"] as? Data, let set = try? Board.decoder.decode(LoggedSet.self, from: data), !got.contains(set.id), board.add(set) { await changed() }
+        if let key = info["pick"] as? String, board.workout?.items.contains(where: { $0.key == key }) == true {
+            board.pick(key)
+            await show()
+        }
         if let rest = info["rest"] as? Double {
             let next = rest > 0 ? Rest(ends: Date(timeIntervalSince1970: rest), total: info["total"] as? Double ?? 90) : nil
             if next != board.rest { board.rest = next; await changed() }

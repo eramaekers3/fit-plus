@@ -57,13 +57,18 @@ struct Board: Codable, Equatable {
     var rest: Rest?
     /// The exercise you logged last, to stay on it (or go to its superset partner).
     var lastKey: String?
+    /// The exercise you moved to yourself. It stays up next until you log a set or move again.
+    var picked: String?
     /// Reps and weight you changed for the next set.
     var reps: Int?
     var weight: Double?
 
     /// Takes the newest description. `got` are sets it already accounts for, even if since removed.
     mutating func take(_ next: Workout?, got: [String] = []) {
-        if next?.id != workout?.id { lastKey = nil; reps = nil; weight = nil; rest = nil }
+        if next?.id != workout?.id { lastKey = nil; picked = nil; reps = nil; weight = nil; rest = nil }
+        // A set logged on the other device: follow it there.
+        let had = workout.map { w in Dictionary(w.items.map { ($0.key, count($0)) }, uniquingKeysWith: max) } ?? [:]
+        if next?.id == workout?.id, let moved = next?.items.first(where: { $0.log.count > (had[$0.key] ?? $0.log.count) }) { lastKey = moved.key; picked = nil; reps = nil; weight = nil }
         workout = next
         guard let next else { mine = []; return }
         let known = Set(got).union(next.items.flatMap { $0.log.map(\.id) })
@@ -71,11 +76,12 @@ struct Board: Codable, Equatable {
     }
 
     func count(_ item: Workout.Item) -> Int { item.log.count + mine.filter { $0.key == item.key }.count }
-    private func left(_ item: Workout.Item) -> Bool { count(item) < item.sets }
+    func left(_ item: Workout.Item) -> Bool { count(item) < item.sets }
 
     /// What's next, in the order the page uses: finish a superset round by round, then this exercise, then the ones after it.
     var current: Workout.Item? {
         guard let items = workout?.items else { return nil }
+        if let item = items.first(where: { $0.key == picked }), left(item) { return item }
         if let i = items.firstIndex(where: { $0.key == lastKey }) {
             if let ss = items[i].ss {
                 let open = items.filter { $0.ss == ss && left($0) }
@@ -97,7 +103,21 @@ struct Board: Codable, Equatable {
     /// Needs a starting weight first.
     var canLog: Bool { current.map { $0.jump || $0.bw || nextWeight != nil } ?? false }
 
-    mutating func pick(_ key: String) { lastKey = key; reps = nil; weight = nil }
+    mutating func pick(_ key: String) {
+        guard key != current?.key else { return }
+        picked = key
+        reps = nil
+        weight = nil
+    }
+    /// The nearest exercise with sets left, that many steps from the current one.
+    func neighbor(_ by: Int) -> Workout.Item? {
+        guard let items = workout?.items, let at = items.firstIndex(where: { $0.key == current?.key }) else { return nil }
+        return by > 0 ? items[(at + 1)...].first(where: left) : items[..<at].last(where: left)
+    }
+    /// The sets logged for an exercise, here or on the phone.
+    func sets(_ item: Workout.Item) -> [Workout.Done] {
+        item.log + mine.filter { $0.key == item.key }.map { Workout.Done(id: $0.id, w: $0.w, reps: $0.reps, rir: $0.rir) }
+    }
 
     /// Logs the current set and starts its rest. Nil when there's nothing to log.
     mutating func log(rir: Int?, at: Date = Date()) -> LoggedSet? {
@@ -112,6 +132,7 @@ struct Board: Codable, Equatable {
               !mine.contains(where: { $0.id == set.id }), !item.log.contains(where: { $0.id == set.id }) else { return false }
         mine.append(set)
         lastKey = set.key
+        picked = nil
         reps = nil
         weight = nil
         rest = Rest(ends: set.at.addingTimeInterval(item.rest), total: item.rest)
@@ -129,6 +150,11 @@ struct Board: Codable, Equatable {
 
     /// "Set 3 of 4"
     var setLabel: String { current.map { "Set \(count($0) + 1) of \($0.sets)" } ?? "All sets done" }
+    /// "3 × 6 · 185 lb", for one you're only looking at.
+    static func plan(_ item: Workout.Item) -> String {
+        let reps = "\(item.sets) × \(item.reps)\(item.unit == "m" ? " m" : "")"
+        return item.jump || (item.w == nil && !item.bw) ? reps : "\(reps) · \(weight(item.w, bw: item.bw))"
+    }
     /// "185 lb × 6"
     var target: String {
         guard let item = current else { return "" }

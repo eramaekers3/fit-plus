@@ -12,6 +12,7 @@ enum Features {
     @MainActor static func install(on web: Web) {
         Workouts.install(on: web)
         WorkoutHub.shared.install(on: web)
+        WidgetBridge.install(on: web)
     }
     @MainActor static func becameActive() {}
 }

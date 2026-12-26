@@ -5,6 +5,7 @@
 // Supabase `records` table and changes from your other devices are pulled back.
 // If the same record changed in two places, the newer edit wins.
 
+import { tell } from './lib/native.js';
 import { useSyncExternalStore } from 'react';
 import { supabase } from './supabase.js';
 import { newId, idFor } from './lib/ids.js';
@@ -451,4 +452,5 @@ export async function signUp(email, password) {
 export async function signOut() {
   await sync();
   await supabase.auth.signOut();
+  tell('widget.clear');
 }

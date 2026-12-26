@@ -30,6 +30,7 @@ targets:
         NSSupportsLiveActivities: true
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: { UIColorName: Launch }
+        KeychainGroup: "$(AppIdentifierPrefix)com.eramaekers.fitplus.shared"
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         NSHealthShareUsageDescription: "Checks whether your watch already recorded a workout, so it isn’t saved twice."
@@ -38,6 +39,7 @@ targets:
       path: build/App.entitlements
       properties:
         aps-environment: development
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.eramaekers.fitplus.shared"] # shared with the widgets
         com.apple.developer.healthkit: true
     dependencies:
       - target: PlusWidgets
@@ -57,6 +59,11 @@ targets:
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+        KeychainGroup: "$(AppIdentifierPrefix)com.eramaekers.fitplus.shared"
+    entitlements:
+      path: build/Widgets.entitlements
+      properties:
+        keychain-access-groups: ["$(AppIdentifierPrefix)com.eramaekers.fitplus.shared"]
   PlusWatch:
     type: application
     platform: watchOS
