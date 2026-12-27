@@ -1,6 +1,7 @@
 import ActivityKit
 import AppIntents
 import SwiftUI
+import WidgetKit
 
 extension WorkoutAttributes.ContentState {
     func isResting(over: Bool) -> Bool { restEnds != nil && !over }
