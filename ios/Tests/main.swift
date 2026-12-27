@@ -56,5 +56,28 @@ check(b.current == nil && b.workout == nil, "still open")
 // What the page sends decodes.
 let page = CommandLine.arguments.count > 1 ? try JSONDecoder().decode(Workout.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]))) : nil
 check(page.map { $0.items.count == 3 && $0.items[0].log.count == 1 } ?? false, "page's workout: \(String(describing: page))")
+
+// A stretch: 5 s ready, 30 s hold, 5 s switch, 30 s hold.
+let t0 = Date(timeIntervalSince1970: 1_000_000)
+func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
+let four = [5.0, 30, 5, 30].map { Routine.Step(name: "x", line: "", hold: $0 == 30, secs: $0, i: 0, title: "t", body: "") }
+var r = Routine(id: "r", kind: "stretch", steps: four, count: 1, doneTitle: "Done", doneBody: "", start: t0, pausedAt: nil, rev: 0)
+check([0, 4, 5, 34, 35, 40, 69].map { r.index(at($0)) } == [0, 0, 1, 1, 2, 3, 3], "steps by time")
+check(!r.finished(at(69)) && r.finished(at(70)), "end")
+check(r.notes(at(6)).map { $0.at } == [at(35), at(40), at(70)], "notifications to come")
+r.pause(true, at(10))
+check(r.index(at(500)) == 1 && !r.finished(at(500)) && r.notes(at(20)).isEmpty, "a pause should hold its place")
+r.pause(true, at(12))
+check(r.rev == 1, "pausing twice counted twice")
+r.pause(false, at(110))
+check(r.index(at(134)) == 1 && r.index(at(135)) == 2, "resume should pick up where it was")
+r.go(3, at(120))
+check(r.index(at(120)) == 3 && r.ends(3) == at(150), "skip")
+r.pause(true, at(130)); r.go(1, at(140))
+check(r.index(at(900)) == 1 && r.pausedAt == at(140), "back while paused stays paused")
+r.go(4, at(150))
+check(r.finished(at(150)), "skipping the last one finishes")
+let sent = CommandLine.arguments.count > 2 ? try Board.decoder.decode(Routine.self, from: Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))) : nil
+check(sent.map { $0.steps.count == 6 && $0.pausedAt == nil && $0.total == 125 } ?? false, "page's routine: \(String(describing: sent))")
 print(failed == 0 ? "Workout logic: all good" : "\(failed) failed")
 exit(failed == 0 ? 0 : 1)

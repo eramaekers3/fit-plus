@@ -9,6 +9,8 @@ import { toast } from '../lib/toast.js';
 import { Icon, Sheet } from './ui.jsx';
 import { setPushTimers, clearPushTimers } from '../lib/push.js';
 import { useSkin } from '../lib/theme.js';
+import { describeRoutine, useLiveRoutine } from '../lib/liveRoutine.js';
+import { isNative } from '../lib/native.js';
 
 const clock = (secs) => {
   const s = Math.max(0, Math.ceil(secs));
@@ -464,12 +466,43 @@ export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, on
     };
   }, []);
 
+  // The iPhone app's Lock Screen and Dynamic Island play along, and can pause and skip.
+  const routine = useMemo(() => describeRoutine({ steps, items, kind, note: (st) => stepNote(st, kind, total) }), [steps, items, kind, total]);
+  const sync = useLiveRoutine({
+    routine,
+    start,
+    pausedAt,
+    finished,
+    apply: (s, p) => {
+      setStart(s);
+      setPausedAt(p);
+      setNow(Date.now());
+    },
+  });
+
   // The clock.
   useEffect(() => {
     if (paused || finished) return undefined;
-    const id = setInterval(() => setNow(Date.now()), 200);
+    let last = Date.now();
+    let asking = false;
+    const id = setInterval(() => {
+      const t = Date.now();
+      if (asking) return;
+      // The page was frozen: hear what changed on the Lock Screen before deciding where we are.
+      if (isNative && t - last > 1200) {
+        asking = true;
+        sync().finally(() => {
+          asking = false;
+          last = Date.now();
+          setNow(last);
+        });
+        return;
+      }
+      last = t;
+      setNow(t);
+    }, 200);
     return () => clearInterval(id);
-  }, [paused, finished]);
+  }, [paused, finished, sync]);
 
   // A buzz when each step starts, and a tick for the last three seconds of a hold.
   const whole = Math.ceil(left);
@@ -513,6 +546,7 @@ export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, on
   const go = (n) => {
     if (n >= steps.length) {
       setStart(Date.now() - total * 1000);
+      setPausedAt(null);
       setNow(Date.now());
       return;
     }

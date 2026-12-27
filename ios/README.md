@@ -4,7 +4,9 @@ A native app around the live site (fit-plus-sage.vercel.app). Changes to the sit
 this folder need one. The site talks to the phone through `src/lib/native.js`, which does nothing in Safari.
 
 - During a workout, the Lock Screen and Dynamic Island show your set. Tap how many reps you had left to log it; then they count down your rest.
-- Apple Watch: the same, plus heart rate and calories. Start the workout on your iPhone and it opens on your wrist.
+- During a stretch or warm-up, they show the one you're on with its countdown, plus back, pause and skip. `App/RoutineHub.swift` keeps it moving while
+  the phone is locked, playing silence so iOS doesn't freeze the app (`src/lib/liveRoutine.js` is the page's half).
+- Apple Watch: the same as a workout, plus heart rate and calories. Start the workout on your iPhone and it opens on your wrist.
 - `WatchShared/Workout.swift` decides what set is next for both. The page describes the workout to it and saves what comes back (`src/lib/liveWorkout.js`).
 - Finished workouts can be saved to Apple Health (Settings), unless your watch already recorded one.
 - Widgets: your next workout and week, for the Home Screen and Lock Screen (`Shared/FitWidgets.swift`, fed by `src/lib/widget.js`).

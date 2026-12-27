@@ -58,7 +58,7 @@ jobs:
 
       - name: Check the workout logic
         working-directory: ios
-        run: swiftc -o build/workout-check WatchShared/Workout.swift Tests/main.swift && build/workout-check Tests/workout.json
+        run: swiftc -o build/workout-check WatchShared/Workout.swift Shared/Routine.swift Tests/main.swift && build/workout-check Tests/workout.json Tests/routine.json
 
       - name: Build
         working-directory: ios
@@ -70,7 +70,7 @@ jobs:
       - name: Open it in a simulator
         working-directory: ios
         run: |
-          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone')][-1])")
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone') and 'Pro' in x['name']][-1])")
           xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b >/dev/null
           xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/Plus.app
           xcrun simctl launch "$id" com.eramaekers.fitplus
@@ -86,6 +86,21 @@ jobs:
           xcrun simctl io "$id" screenshot build/card.png
           sips -s format jpeg -s formatOptions 70 -Z 1100 build/card.png --out build/small.jpg >/dev/null
           echo "WATCH-card:$(base64 -i build/small.jpg | tr -d '\n')"
+          SIMCTL_CHILD_PLUS_CARD=routine xcrun simctl launch --terminate-running-process "$id" com.eramaekers.fitplus
+          sleep 45
+          xcrun simctl io "$id" screenshot build/card.png
+          sips -s format jpeg -s formatOptions 70 -Z 1100 build/card.png --out build/small.jpg >/dev/null
+          echo "WATCH-routine:$(base64 -i build/small.jpg | tr -d '\n')"
+          # A stretch with fit+ in the background: does the Dynamic Island move along by itself?
+          SIMCTL_CHILD_PLUS_ROUTINE=1 xcrun simctl launch --terminate-running-process "$id" com.eramaekers.fitplus
+          sleep 20
+          xcrun simctl launch "$id" com.apple.Preferences
+          sleep 50
+          xcrun simctl io "$id" screenshot build/card.png
+          sips -s format jpeg -s formatOptions 70 -Z 1100 build/card.png --out build/small.jpg >/dev/null
+          echo "WATCH-island:$(base64 -i build/small.jpg | tr -d '\n')"
+          sleep 80
+          xcrun simctl spawn "$id" log show --last 5m --style compact --predicate 'eventMessage CONTAINS "ROUTINE step"' | grep "ROUTINE step" || echo "::warning::The stretch card never updated."
       - name: Open the watch app in a simulator
         working-directory: ios
         run: |

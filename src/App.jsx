@@ -10,6 +10,7 @@ import { useSessions } from './lib/data.js';
 import { scrollToTop } from './lib/scroller.js';
 import { usePushKeepAlive } from './lib/push.js';
 import { useLiveWorkout } from './lib/liveWorkout.js';
+import { useClearRoutine } from './lib/liveRoutine.js';
 import WidgetFeed from './lib/widget.js';
 import { isNative } from './lib/native.js';
 import TodayView from './views/TodayView.jsx';
@@ -47,6 +48,7 @@ export default function App() {
   const sync = useSyncStatus();
   usePushKeepAlive(!!sync.email);
   useLiveWorkout();
+  useClearRoutine();
   const sheet = useOpenSheet();
   const sessions = useSessions();
   useTheme();

@@ -29,6 +29,7 @@ targets:
         UIAppFonts: [PlusBricolageGrotesque800.ttf, PlusFigtree500.ttf, PlusFigtree600.ttf, PlusFraunces700.ttf, PlusFraunces700T.ttf, PlusGeist500.ttf, PlusGeist600.ttf, PlusInstrumentSerif400.ttf, PlusInstrumentSerif400T.ttf, PlusOutfit800.ttf, PlusSyne800.ttf, PlusUnbounded700.ttf]
         WKAppBoundDomains: [fit-plus-sage.vercel.app]
         NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio] # a stretch keeps moving along with the phone locked (App/RoutineHub.swift)
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: { UIColorName: Launch }
         KeychainGroup: "$(AppIdentifierPrefix)com.eramaekers.fitplus.shared"

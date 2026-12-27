@@ -51,7 +51,10 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
         window.rootViewController = WebController()
         #if DEBUG
         // For a picture of the Lock Screen cards in a build's log.
-        if ProcessInfo.processInfo.environment["PLUS_CARD"] != nil { window.rootViewController = UIHostingController(rootView: CardPreview()) }
+        let env = ProcessInfo.processInfo.environment
+        if env["PLUS_CARD"] == "routine" { window.rootViewController = UIHostingController(rootView: RoutinePreview()) }
+        else if env["PLUS_CARD"] != nil { window.rootViewController = UIHostingController(rootView: CardPreview()) }
+        if env["PLUS_ROUTINE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await RoutineHub.shared.demo() } }
         #endif
         window.makeKeyAndVisible()
         self.window = window

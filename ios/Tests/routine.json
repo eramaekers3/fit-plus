@@ -1,0 +1,66 @@
+{
+ "kind": "stretch",
+ "count": 2,
+ "doneTitle": "Stretch done",
+ "doneBody": "2 stretches · 2 min",
+ "steps": [
+  {
+   "name": "Lying hamstring",
+   "line": "Get ready · 45s each side",
+   "hold": false,
+   "secs": 5,
+   "i": 0,
+   "title": "Get ready",
+   "body": "Lying hamstring"
+  },
+  {
+   "name": "Lying hamstring",
+   "line": "Side 1 · then side 2",
+   "hold": true,
+   "secs": 45,
+   "i": 0,
+   "title": "Side 1",
+   "body": "Lying hamstring"
+  },
+  {
+   "name": "Lying hamstring",
+   "line": "Switch sides",
+   "hold": false,
+   "secs": 5,
+   "i": 0,
+   "title": "Switch sides",
+   "body": "Lying hamstring"
+  },
+  {
+   "name": "Lying hamstring",
+   "line": "Side 2 · next: Child’s pose",
+   "hold": true,
+   "secs": 45,
+   "i": 0,
+   "title": "Side 2",
+   "body": "Lying hamstring"
+  },
+  {
+   "name": "Child’s pose",
+   "line": "Next up · 20s",
+   "hold": false,
+   "secs": 5,
+   "i": 1,
+   "title": "Next up",
+   "body": "Child’s pose"
+  },
+  {
+   "name": "Child’s pose",
+   "line": "Hold · last one",
+   "hold": true,
+   "secs": 20,
+   "i": 1,
+   "title": "Hold",
+   "body": "Child’s pose"
+  }
+ ],
+ "id": "x",
+ "rev": 0,
+ "start": 1798300000000,
+ "pausedAt": null
+}

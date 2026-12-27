@@ -96,13 +96,15 @@ private struct LeftChip: ButtonStyle {
         }
     }
 }
-private struct Round: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration) }
+struct Round: ButtonStyle {
+    var size: CGFloat = 34
+    func makeBody(configuration: Configuration) -> some View { Face(size: size, configuration: configuration) }
     private struct Face: View {
         @Environment(\.paint) private var paint
+        let size: CGFloat
         let configuration: ButtonStyleConfiguration
         var body: some View {
-            configuration.label.font(.system(size: 15, weight: .bold)).frame(width: 34, height: 34).background(paint.button, in: Circle()).opacity(configuration.isPressed ? 0.6 : 1)
+            configuration.label.font(.system(size: 15, weight: .bold)).frame(width: size, height: size).background(paint.button, in: Circle()).opacity(configuration.isPressed ? 0.6 : 1)
         }
     }
 }
