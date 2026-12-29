@@ -1,3 +1,4 @@
+import ActivityKit
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -54,6 +55,17 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
         let env = ProcessInfo.processInfo.environment
         if env["PLUS_CARD"] == "routine" { window.rootViewController = UIHostingController(rootView: RoutinePreview()) }
         else if env["PLUS_CARD"] != nil { window.rootViewController = UIHostingController(rootView: CardPreview()) }
+        // The real thing: tonight's stretch, started on the page.
+        if env["PLUS_STRETCH"] != nil {
+            Task {
+                try? await Task.sleep(for: .seconds(45))
+                let js = "(() => { const all = [...document.querySelectorAll('button')]; const b = all.filter((x) => /^Start/.test(x.innerText.trim())).at(-1); b && b.click(); return [location.href, !!window.plusNative, all.map((x) => x.innerText.trim()).join('|').slice(0, 600)].join(' ~ '); })()"
+                let out = try? await Web.shared.view.evaluateJavaScript(js)
+                NSLog("ROUTINE pressed Start: \(String(describing: out))")
+                try? await Task.sleep(for: .seconds(6))
+                NSLog("ROUTINE activities: \(Activity<RoutineAttributes>.activities.map { "\($0.activityState)" })")
+            }
+        }
         if env["PLUS_ROUTINE"] != nil { Task { try? await Task.sleep(for: .seconds(2)); await RoutineHub.shared.demo() } }
         #endif
         window.makeKeyAndVisible()

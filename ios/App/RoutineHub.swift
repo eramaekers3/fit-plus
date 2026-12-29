@@ -38,6 +38,12 @@ final class RoutineHub {
     }
 
     private func fromPage(_ args: [String: Any]) async {
+        #if DEBUG
+        NSLog("ROUTINE from page: \(args["routine"] is [String: Any] ? "playing" : "none")")
+        if let json = args["routine"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: json) {
+            do { _ = try Board.decoder.decode(Routine.self, from: data) } catch { NSLog("ROUTINE unreadable: \(error)") }
+        }
+        #endif
         guard let json = args["routine"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: json),
               let next = try? Board.decoder.decode(Routine.self, from: data) else {
             routine = nil
@@ -127,7 +133,8 @@ final class RoutineHub {
         } else if let activity {
             await activity.update(content)
         } else if UIApplication.shared.applicationState != .background, ActivityAuthorizationInfo().areActivitiesEnabled {
-            _ = try? Activity.request(attributes: RoutineAttributes(kind: r.kind), content: content)
+            do { _ = try Activity.request(attributes: RoutineAttributes(kind: r.kind), content: content) }
+            catch { NSLog("ROUTINE couldn't start: \(error)") }
         }
     }
 

@@ -1,0 +1,30 @@
+name: Stretch check
+on:
+  push:
+    branches: [stretch-check]
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+      - run: brew install xcodegen
+      - working-directory: ios
+        run: |
+          mkdir -p build && xcodegen generate
+          xcodebuild -project Plus.xcodeproj -scheme Plus -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO ARCHS=$(uname -m) build > build/log.txt 2>&1 || true
+          grep -E "error:|BUILD" build/log.txt; grep -q "BUILD SUCCEEDED" build/log.txt
+          id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for r in sorted(d) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone') and 'Pro' in x['name']][-1])")
+          xcrun simctl boot "$id" && xcrun simctl bootstatus "$id" -b >/dev/null
+          xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/Plus.app
+          shot() { xcrun simctl io "$id" screenshot build/s.png; sips -s format jpeg -s formatOptions 70 -Z 1100 build/s.png --out build/s.jpg >/dev/null; echo "WATCH-$1:$(base64 -i build/s.jpg | tr -d '\n')"; }
+          SIMCTL_CHILD_PLUS_STRETCH=1 xcrun simctl launch "$id" com.eramaekers.fitplus
+          sleep 40; shot before
+          sleep 25; shot playing
+          xcrun simctl launch "$id" com.apple.Preferences
+          sleep 30; shot away
+          sleep 40; shot later
+          xcrun simctl spawn "$id" log show --last 6m --style compact --predicate 'process == "Plus" AND eventMessage CONTAINS "ROUTINE"' | grep ROUTINE || true
