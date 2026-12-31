@@ -17,7 +17,9 @@
 import { put } from '../store.js';
 import { newId } from './ids.js';
 import { todayISO } from './dates.js';
-import { STRETCHES, MUSCLES, stretchSecs, markStretched } from './stretch.js';
+import { STRETCHES, STRETCH } from './stretches.js';
+import { chooser, hits, topOf } from './variety.js';
+import { MUSCLES, stretchSecs, markStretched, inFlow } from './stretch.js';
 
 export { MUSCLES, stretchSecs };
 
@@ -100,40 +102,13 @@ export const MOVES = [
     cue: 'Two- or three-step approach, off one foot and off two. Smooth, not max.' },
 ];
 
-/* ---------- Extra stretches ----------
-   Same shape as the nightly stretches (stretch.js). These only show up in picked routines and the
-   adaptive builder, so the nightly picker doesn't change. `desk`: works sitting or standing in jeans. */
-export const MORE_STRETCHES = [
-  { id: 'quadstand', name: 'Standing quad stretch', pos: 0, sides: true, secs: 30, t: { quads: 1, hips: 0.4 },
-    cue: 'Hold a wall, heel to glute, knees together. Tuck your pelvis under; don’t arch your low back.' },
-  { id: 'hipstand', name: 'Split-stance hip flexor', pos: 0, sides: true, secs: 30, desk: true, t: { hips: 1, quads: 0.3 },
-    cue: 'Long split stance, back heel up. Squeeze the back glute and tuck your hips under until the front of that hip opens.' },
-  { id: 'calfstep', name: 'Step calf drop', pos: 0, sides: true, secs: 30, t: { calves: 1 },
-    cue: 'Ball of the foot on a step, let the heel sink slowly. Hold the rail.' },
-  { id: 'sidereach', name: 'Overhead side reach', pos: 0, sides: true, secs: 20, desk: true, t: { back: 0.8, core: 0.3 },
-    cue: 'Feet together, reach one arm up and over. Long through the side, don’t lean forward.' },
-  { id: 'neck', name: 'Upper-trap neck stretch', pos: 0, sides: true, secs: 20, desk: true, t: { shoulders: 0.6, back: 0.3 },
-    cue: 'Sit on one hand, tip your ear toward the other shoulder. Gentle; let gravity do it.' },
-  { id: 'seated4', name: 'Seated figure-4', pos: 0, sides: true, secs: 30, desk: true, t: { glutes: 1, hips: 0.3 },
-    cue: 'Ankle on the opposite knee, sit tall and hinge forward a little from the hips.' },
-  { id: 'chairtwist', name: 'Seated twist', pos: 0, sides: true, secs: 20, desk: true, t: { lowback: 0.6, back: 0.5 },
-    cue: 'Sit tall, rotate from the middle of your back, hand on the chair back. Breathe and turn a little more.' },
-  { id: 'threadst', name: 'Thread the needle hold', pos: 1, sides: true, secs: 30, t: { back: 0.7, shoulders: 0.6 },
-    cue: 'Arm threaded under, shoulder and temple resting on the floor. Breathe into the back of your shoulder.' },
-  { id: 'butterfly', name: 'Butterfly stretch', pos: 1, sides: false, secs: 40, t: { adductors: 1, hips: 0.3 },
-    cue: 'Soles together, sit on a pillow if your back rounds. Let your knees drop; don’t push them.' },
-  { id: 'sidequad', name: 'Side-lying quad stretch', pos: 2, sides: true, secs: 35, t: { quads: 1, hips: 0.5 },
-    cue: 'On your side, pull the top heel to your glute, knee slightly behind you. Easier on the back than standing.' },
-  { id: 'breathe', name: '90/90 breathing', pos: 2, sides: false, secs: 60, calm: true, t: { lowback: 0.6, core: 0.3 },
-    cue: 'On your back, feet up on the couch, knees and hips at 90°. Breathe in through your nose, long exhale. Let your low back settle into the floor.' },
-];
-
-const ALL_STRETCHES = [...STRETCHES, ...MORE_STRETCHES];
-const BY_ID = Object.fromEntries([...MOVES, ...ALL_STRETCHES].map((x) => [x.id, x]));
+const MOVE = Object.fromEntries(MOVES.map((x) => [x.id, x]));
 
 /* ---------- Presets ----------
    hue:   the routine's color (tile, player ring). icon: an Icon name.
-   items: move or stretch ids, or [id, secs] to change the time. */
+   items: warm-ups: move ids, or [id, secs] to change the time.
+          stretches: a slot each, as the ids that can fill it (variety.js picks one a day), or
+          { any: [ids], more: secs } to hold it longer. */
 export const PRESETS = [
   // Warm-ups for an activity
   { id: 'w-lower', kind: 'warm', cat: 'activity', name: 'Lower lift day', icon: 'train', hue: '#ffcf5c',
@@ -168,41 +143,121 @@ export const PRESETS = [
   // Stretches for an activity
   { id: 's-bball', kind: 'stretch', cat: 'activity', name: 'After basketball', icon: 'ball', hue: '#ff9f4a',
     blurb: 'Calves, hips and inner thighs from cutting and jumping.',
-    items: ['calf', 'couch', 'frog', 'hamstring', 'figure4', 'knees'] },
+    items: [
+      ['calf', 'soleus', 'toewall', 'calfstep', 'downdog'],
+      ['couch', 'hipflexor', 'lowlunge', 'kneelquad', 'hipside'],
+      ['frog', 'adrock', 'butterfly', 'sidelunge'],
+      ['hamstring', 'hamdoor', 'hambent', 'hamcross', 'hamfloss'],
+      ['figure4', 'fig4wall', 'gluteacross', 'ninety', 'pigeon'],
+      ['knees', 'kneerock', 'twist', 'oneknee'],
+    ] },
   { id: 's-lower', kind: 'stretch', cat: 'activity', name: 'After a lower day', icon: 'train', hue: '#ffcf5c',
     blurb: 'Quads, hamstrings and glutes, with your low back looked after.',
-    items: ['hipflexor', 'child', 'sidequad', 'hamstring', 'figure4', 'knees'] },
+    items: [
+      ['hipflexor', 'couch', 'lowlunge', 'hipside'],
+      ['child', 'catcow', 'childside'],
+      ['sidequad', 'pronequad', 'quadstand'],
+      ['hamstring', 'hamdoor', 'hambent', 'hamcross', 'hamfloss'],
+      ['figure4', 'fig4wall', 'gluteacross', 'pigeon'],
+      ['knees', 'kneerock', 'pelvictilt', 'oneknee'],
+    ] },
   { id: 's-upper', kind: 'stretch', cat: 'activity', name: 'After an upper day', icon: 'train', hue: '#7cc4ff',
     blurb: 'Chest, lats and shoulders opened back up after pressing and pulling.',
-    items: ['doorway', 'crossbody', 'triceps', 'lat', 'threadst', 'twist'] },
+    items: [
+      ['doorway', 'doorhigh', 'clasp'],
+      ['crossbody', 'towelshoulder', 'walllean'],
+      ['triceps', 'tricepswall'],
+      ['lat', 'doorlat', 'puppy', 'childside'],
+      ['threadst', 'bearhug', 'crossfloor'],
+      ['twist', 'openbook', 'goalpost'],
+    ] },
   { id: 's-run', kind: 'stretch', cat: 'activity', name: 'After a run', icon: 'run', hue: '#7fdca0',
     blurb: 'Calves, hip flexors and hamstrings.',
-    items: ['calf', 'calfstep', 'hipflexor', 'hamstring', 'figure4'] },
+    items: [
+      ['calf', 'toewall', 'downdog'],
+      ['soleus', 'calfstep'],
+      ['hipflexor', 'couch', 'lowlunge', 'hipside'],
+      ['hamstring', 'hamdoor', 'hambent', 'hamcross', 'hamfloss'],
+      ['figure4', 'fig4wall', 'gluteacross', 'pigeon'],
+    ] },
   { id: 's-morning', kind: 'stretch', cat: 'activity', name: 'Morning wake-up', icon: 'today', hue: '#ffcf5c',
     blurb: 'Gentle, nothing forced. Your spine is stiffest right after bed.',
-    items: [['knees', 30], 'twist', 'catcow', 'child', 'hipflexor', 'sidereach'] },
+    items: [
+      ['knees', 'kneerock', 'pelvictilt', 'oneknee'],
+      ['twist', 'openbook'],
+      ['catcow', 'downdog'],
+      ['child', 'childside', 'puppy'],
+      ['hipflexor', 'lowlunge', 'hipside'],
+      ['sidereach', 'longreach', 'walllean'],
+    ] },
   { id: 's-desk', kind: 'stretch', cat: 'activity', name: 'Study break', icon: 'desk', hue: '#bba9ff',
     blurb: 'A few minutes at your desk in whatever you’re wearing.',
-    items: ['hipstand', 'seated4', 'chairtwist', 'sidereach', 'neck', 'doorway'] },
+    items: [
+      ['hipstand'],
+      ['seated4'],
+      ['chairtwist'],
+      ['sidereach', 'bearhug'],
+      ['neck'],
+      ['doorway', 'clasp', 'doorhigh'],
+    ] },
   { id: 's-bed', kind: 'stretch', cat: 'activity', name: 'Before bed', icon: 'moon', hue: '#bba9ff',
     blurb: 'All on the floor, slow breathing, nothing intense.',
-    items: ['child', 'figure4', 'hamstring', 'twist', 'breathe', 'wall'] },
+    items: [
+      ['child', 'childside', 'puppy'],
+      ['figure4', 'fig4wall', 'gluteacross', 'fig4twist'],
+      ['hamstring', 'hamdoor', 'hambent', 'hamcross', 'hamfloss'],
+      ['twist', 'openbook', 'kneerock', 'liebutterfly'],
+      ['breathe', 'bellybreath'],
+      ['wall', 'wallv'],
+    ] },
   // Stretches for soreness / tightness
   { id: 's-back', kind: 'stretch', cat: 'sore', name: 'Tight low back', icon: 'heart', hue: '#ff8f7a',
     blurb: 'Hips and glutes first (they’re often behind it), then easy back relief.',
-    items: ['catcow', 'hipflexor', 'child', 'figure4', 'knees', 'twist', 'breathe'] },
+    items: [
+      ['catcow', 'pelvictilt'],
+      ['hipflexor', 'hipedge', 'lowlunge', 'hipside'],
+      ['child', 'childside'],
+      ['figure4', 'fig4wall', 'gluteacross'],
+      ['knees', 'oneknee', 'kneerock'],
+      ['twist', 'openbook'],
+      ['breathe', 'bellybreath', 'childpillow'],
+    ] },
   { id: 's-quads', kind: 'stretch', cat: 'sore', name: 'Sore quads & hips', icon: 'heart', hue: '#ff8f7a',
     blurb: 'The front of your legs after squats, lunges and jumps.',
-    items: ['quadstand', ['couch', 50], 'sidequad', 'ninety', 'figure4'] },
+    items: [
+      ['quadstand', 'heelsit'],
+      { any: ['couch', 'kneelquad', 'lowlunge'], more: 5 },
+      ['sidequad', 'pronequad'],
+      ['ninety', 'butterfly', 'liebutterfly'],
+      ['figure4', 'fig4wall', 'gluteacross', 'pigeon'],
+    ] },
   { id: 's-hams', kind: 'stretch', cat: 'sore', name: 'Tight hamstrings', icon: 'heart', hue: '#ff8f7a',
-    blurb: 'All lying down with a flat back, so your low back stays out of it.',
-    items: [['hamstring', 50], 'figure4', 'frog', ['wall', 90]] },
+    blurb: 'Hamstrings lying down with a flat back, so your low back stays out of it.',
+    items: [
+      { any: ['hamstring', 'hamdoor'], more: 10 },
+      ['hambent', 'hamcross', 'hamfloss'],
+      ['figure4', 'fig4wall', 'gluteacross'],
+      ['frog', 'adrock', 'liebutterfly', 'wallv'],
+      { any: ['wall'], more: 30 },
+    ] },
   { id: 's-upper-sore', kind: 'stretch', cat: 'sore', name: 'Sore chest & shoulders', icon: 'heart', hue: '#ff8f7a',
     blurb: 'Easy holds for the day after bench and presses.',
-    items: ['doorway', 'biceps', 'crossbody', 'threadst', 'lat'] },
+    items: [
+      ['doorway', 'doorhigh', 'clasp'],
+      ['biceps', 'bicepsdoor', 'bicepsfloor'],
+      ['crossbody', 'towelshoulder', 'crossfloor'],
+      ['threadst', 'bearhug', 'openbook'],
+      ['lat', 'puppy', 'walllean', 'doorlat'],
+    ] },
   { id: 's-calves', kind: 'stretch', cat: 'sore', name: 'Calves & ankles', icon: 'heart', hue: '#ff8f7a',
     blurb: 'For the day after a lot of jumping.',
-    items: [['calf', 40], 'calfstep', 'hamstring', 'wall'] },
+    items: [
+      { any: ['calf', 'toewall'], more: 10 },
+      ['calfstep', 'soleus'],
+      ['downdog', 'calftowel'],
+      ['hamstring', 'hamdoor', 'hambent', 'hamcross', 'hamfloss'],
+      ['wall'],
+    ] },
 ];
 
 export const ACTIVITIES = [
@@ -213,11 +268,23 @@ export const ACTIVITIES = [
   { id: 'general', name: 'General' },
 ];
 
-/** A preset's moves, with any time changes applied. */
-export function presetItems(p) {
-  return p.items
-    .map((x) => (Array.isArray(x) ? (BY_ID[x[0]] ? { ...BY_ID[x[0]], secs: x[1] } : null) : BY_ID[x]))
-    .filter(Boolean);
+/**
+ * A preset's moves, with any time changes applied. A stretch preset has a few options for each spot;
+ * `variety` (useVariety) picks today's, so it isn't the same list every time.
+ */
+export function presetItems(p, { date, nights = [], favs = [] } = {}) {
+  if (p.kind === 'warm') {
+    return p.items.map((x) => (Array.isArray(x) ? { ...MOVE[x[0]], secs: x[1] } : MOVE[x]));
+  }
+  const choose = chooser({ date: date || todayISO(), nights, favs, salt: p.id });
+  const out = [];
+  for (const slot of p.items) {
+    const ids = slot.any || slot;
+    const free = ids.map((id) => STRETCH[id]).filter((s) => !out.some((o) => o.id === s.id || (s.group && o.group === s.group)));
+    const s = choose(free, topOf(STRETCH[ids[0]]));
+    if (s) out.push(slot.more ? { ...s, secs: s.secs + slot.more } : s);
+  }
+  return out;
 }
 
 export const routineSecs = (items) => items.reduce((a, s) => a + stretchSecs(s), 0);
@@ -243,7 +310,7 @@ const WARM_PLAN = {
 };
 
 // Stretches: these areas are covered every time (where you get tight), then your ratings.
-const STRETCH_MUST = [['hamstring'], ['hipflexor', 'couch'], ['knees', 'child', 'catcow']];
+const STRETCH_MUST = ['hamstrings', 'hips', 'lowback'];
 const STRETCH_BASE = { hamstrings: 0.5, hips: 0.5, lowback: 0.5, glutes: 0.3, calves: 0.2 };
 
 /**
@@ -252,9 +319,10 @@ const STRETCH_BASE = { hamstrings: 0.5, hips: 0.5, lowback: 0.5, glutes: 0.3, ca
  *   sore/tight: { muscle: 0-3 } (muscle ids from stretch.js MUSCLES)
  *   mins:       about how long
  *   activity:   what the warm-up is for (ACTIVITIES id)
+ *   variety:    useVariety(today), so stretches switch up and favorites come up more
  * Returns { items, secs, focus: [labels], notes: [strings] }.
  */
-export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity = 'lift' }) {
+export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity = 'lift', variety = {} }) {
   const S = (m) => Number(sore[m]) || 0;
   const T = (m) => Number(tight[m]) || 0;
   const budget = mins * 60;
@@ -270,14 +338,14 @@ export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity 
     if (extra) need[m] = (need[m] || 0) + extra;
   }
 
-  const pool = (warm ? MOVES : ALL_STRETCHES.filter((s) => !s.desk && !s.calm)).filter((x) => {
+  const pool = (warm ? MOVES : STRETCHES.filter((s) => !s.desk && !s.calm)).filter((x) => {
     if (warm && x.phase === 0) return false; // the pulse raiser is picked on its own
     if (warm && x.power && legSore >= 3) return false;
     if (warm && x.power && legSore >= 2 && x.id !== 'pogo' && !plan.must.includes(x.id)) return false;
     return true;
   });
 
-  const topOf = (x) => Object.entries(x.t).sort((a, b) => b[1] - a[1])[0][0];
+  const choose = chooser({ date: variety.date || todayISO(), nights: variety.nights, favs: variety.favs, salt: 'mine' });
   // Holds: tightness gets longer, soreness gentler (a little shorter, never pushed).
   const fit = (x) => {
     const top = topOf(x);
@@ -294,6 +362,7 @@ export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity 
   const left = { ...need };
   let secs = 0;
   const has = (id) => picked.some((p) => p.id === id);
+  const free = (x) => !has(x.id) && !(x.group && groups.has(x.group));
   const take = (x) => {
     const it = fit(x);
     picked.push(it);
@@ -308,11 +377,11 @@ export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity 
 
   if (warm) {
     // Raise the heart rate first: longer when legs are sore, shorter on a short warm-up.
-    const pulse = BY_ID[plan.pulse];
+    const pulse = MOVE[plan.pulse];
     const pulseSecs = 15 * Math.round((Math.min(pulse.id === 'bike' ? 180 : 75, Math.max(60, budget * 0.2)) + (legSore >= 2 ? 45 : 0)) / 15);
     take({ ...pulse, secs: pulseSecs });
     for (const id of plan.must) {
-      const x = BY_ID[id];
+      const x = MOVE[id];
       if (x.power && legSore >= 3) {
         if (id === 'pogo') take({ ...x, secs: 20, reps: '1 × 10, low and easy' });
         continue;
@@ -322,11 +391,9 @@ export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity 
     if (legSore >= 3) notes.push('Legs very sore: hard jumps are out and pogos are one easy set.');
     else if (legSore === 2) notes.push('Legs sore: a longer easy start so they loosen up before anything fast.');
   } else {
-    for (const ids of STRETCH_MUST) {
-      const opts = ids.map((id) => BY_ID[id]).filter((x) => !(x.group && groups.has(x.group)));
-      if (!opts.length) continue;
-      const best = opts.reduce((a, b) => (score(b) > score(a) ? b : a));
-      if (!has(best.id)) take(best);
+    for (const m of STRETCH_MUST) {
+      const s = choose(pool.filter((x) => hits(x, m) && free(x)), m, left);
+      if (s) take(s);
     }
     if (Object.keys(MUSCLES).some((m) => S(m) >= 2)) notes.push('For sore spots, stop at mild tension. Stretching harder won’t speed up recovery.');
   }
@@ -336,10 +403,10 @@ export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity 
   // Before a workout, a sore muscle gets an easy move (blood flow), not a loaded one.
   const okFor = (x) => !warm || x.gentle || Object.entries(x.t).every(([m, w]) => w < 0.5 || S(m) < 2);
   for (const m of rated) {
-    if (picked.some((p) => (p.t[m] || 0) >= 0.7)) continue;
-    const opts = pool.filter((x) => !has(x.id) && (x.t[m] || 0) >= 0.7 && !(x.group && groups.has(x.group)) && okFor(x));
+    if (picked.some((p) => hits(p, m))) continue;
+    const opts = pool.filter((x) => free(x) && hits(x, m) && okFor(x) && (warm || secs + stretchSecs(fit(x)) <= budget + 90));
     if (!opts.length) continue;
-    const best = opts.reduce((a, b) => ((b.t[m] || 0) + score(b) * 0.2 > (a.t[m] || 0) + score(a) * 0.2 ? b : a));
+    const best = !warm ? choose(opts, m, left) : opts.reduce((a, b) => ((b.t[m] || 0) + score(b) * 0.2 > (a.t[m] || 0) + score(a) * 0.2 ? b : a));
     if (secs + stretchSecs(fit(best)) > budget + 90) continue; // rated areas may run a minute or so over
     take(best);
   }
@@ -349,22 +416,26 @@ export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity 
     if (secs >= budget - 20) break;
     // An area you didn't rate gets one move of its own, not two that do the same thing.
     const twin = (x) => { const m = topOf(x); return !(S(m) + T(m)) && picked.some((p) => topOf(p) === m); };
-    const opts = pool.filter((x) => !has(x.id) && !(x.group && groups.has(x.group)) && okFor(x) && !twin(x) && secs + stretchSecs(fit(x)) <= budget + 30);
+    let opts = pool.filter((x) => free(x) && okFor(x) && secs + stretchSecs(fit(x)) <= budget + 30);
+    const fresh = opts.filter((x) => !twin(x));
+    if (warm || fresh.length) opts = fresh; // a long stretch doubles up once everything's had one
     if (!opts.length) break;
     const best = opts.reduce((a, b) => (score(b) > score(a) ? b : a));
-    if (score(best) <= 0.05) break;
-    take(best);
+    if (score(best) <= (warm ? 0.05 : 0.01)) break;
+    // Stretches: the best one says which muscle is next, then variety picks among that muscle's.
+    const m = topOf(best);
+    take(warm ? best : choose(opts.filter((x) => hits(x, m)), m, left) || best);
   }
 
   // A stretch with room left ends on a calm one.
   if (!warm) {
-    const calm = T('lowback') + S('lowback') > 0 ? BY_ID.breathe : BY_ID.wall;
-    if (secs + stretchSecs(calm) <= budget + 45) take(calm);
+    const calm = choose(STRETCHES.filter((x) => x.calm && free(x) && !(x.id === 'wall' && T('lowback') + S('lowback') > 0)), 'lowback', left);
+    if (calm && secs + stretchSecs(calm) <= budget + 45) take(calm);
   }
 
   const order = warm
     ? (a, b) => a.phase - b.phase || MOVES.findIndex((x) => x.id === a.id) - MOVES.findIndex((x) => x.id === b.id)
-    : (a, b) => a.pos - b.pos || (a.calm ? 1 : 0) - (b.calm ? 1 : 0) || ALL_STRETCHES.findIndex((x) => x.id === a.id) - ALL_STRETCHES.findIndex((x) => x.id === b.id);
+    : inFlow;
   const items = picked.sort(order);
   const focus = rated.slice(0, 4).map((m) => MUSCLES[m]);
   return { items, secs: routineSecs(items), focus, notes };
@@ -379,6 +450,6 @@ export function buildAdaptive({ kind, sore = {}, tight = {}, mins = 8, activity 
 export function logRoutine({ kind, name, items }) {
   const date = todayISO();
   put('routine', { id: newId(), date, kind, name, secs: routineSecs(items), moves: items.map((x) => x.id), at: new Date().toISOString() });
-  if (kind === 'stretch' && new Date().getHours() >= 17) markStretched(date);
+  if (kind === 'stretch' && new Date().getHours() >= 17) markStretched(date, items);
   return [...new Set(items.map((x) => x.covers).filter(Boolean))];
 }

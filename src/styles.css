@@ -1529,6 +1529,18 @@ p.banner { margin: 0; }
 }
 .rt-finish .icon { color: var(--rc, var(--lilac)); }
 .st-other { margin-top: 10px; }
+/* Favorite stretches */
+.fav-btn { flex: none; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--raised); color: var(--muted); }
+.fav-btn.sm { width: 44px; height: 44px; margin: -6px -10px -6px 0; background: none; }
+.fav-btn:active { transform: scale(0.9); }
+.fav-btn.on { color: var(--fav, var(--lilac-t)); }
+.fav-btn.on .icon, .fav-mark .icon { fill: currentColor; }
+.fav-btn.on .icon { animation: favPop 0.32s var(--ease-out); }
+.fav-mark { display: inline-block; margin-left: 6px; color: var(--fav, var(--lilac-t)); vertical-align: -1px; }
+.fav-list li { align-items: center; }
+.fav-list li::before { display: none; }
+@keyframes favPop { 0% { transform: scale(0.6); } 55% { transform: scale(1.2); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .fav-btn.on .icon { animation: none; } }
 .warm-guided { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .warm-guided .mini { display: inline-flex; align-items: center; gap: 5px; }
 @media (prefers-reduced-motion: reduce) { .rt-adapt::after, .rt-tile { animation: none; } }

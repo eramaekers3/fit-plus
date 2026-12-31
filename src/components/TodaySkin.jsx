@@ -362,7 +362,7 @@ export function StretchSkin({ date, half }) {
       <p className="tc-note">{half ? plan.items.map((x) => x.name).join(', ') : `${whyLine(plan)} ${plan.items.map((x) => x.name).join(', ')}.`}</p>
       <button className={`tc-btn${done ? ' ok' : ''}`} onClick={() => setPlaying(true)}><Icon name={done ? 'check' : 'play'} size={16} /> {done ? 'Stretched' : 'Start'}</button>
       {playing && (
-        <RoutinePlayer items={plan.items} kind="stretch" title="Tonight’s stretch" onClose={() => setPlaying(false)} onFinish={() => markStretched(date)} finishText={`${plan.items.length} stretches, ${mins} minutes. Lights out soon.`} />
+        <RoutinePlayer items={plan.items} kind="stretch" title="Tonight’s stretch" onClose={() => setPlaying(false)} onFinish={(did) => markStretched(date, did)} finishText={`${plan.items.length} stretches, ${mins} minutes. Lights out soon.`} />
       )}
       {picking && <LibrarySheet kind="stretch" onClose={() => setPicking(false)} />}
     </section>

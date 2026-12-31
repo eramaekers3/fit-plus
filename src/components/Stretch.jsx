@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { markStretched, useStretch, useStretched, whyLine } from '../lib/stretch.js';
-import { RoutinePlayer, LibrarySheet } from './Routines.jsx';
+import { useFavorites } from '../lib/variety.js';
+import { FavMark, RoutinePlayer, LibrarySheet } from './Routines.jsx';
 import { Icon } from './ui.jsx';
 
 const hold = (s) => (s.sides ? `${s.secs} sec each side` : `${s.secs} sec`);
@@ -9,6 +10,7 @@ const hold = (s) => (s.sides ? `${s.secs} sec each side` : `${s.secs} sec`);
 export default function StretchCard({ date }) {
   const plan = useStretch(date);
   const done = useStretched(date);
+  const favs = useFavorites();
   const [playing, setPlaying] = useState(false);
   const [picking, setPicking] = useState(false);
   const mins = Math.round(plan.secs / 60);
@@ -24,7 +26,7 @@ export default function StretchCard({ date }) {
       <ol className="st-list">
         {plan.items.map((s) => (
           <li key={s.id}>
-            <span className="st-name">{s.name}</span>
+            <span className="st-name">{s.name}{favs.has(s.id) && <FavMark />}</span>
             <span className="st-hold">{hold(s)}</span>
           </li>
         ))}
@@ -39,7 +41,7 @@ export default function StretchCard({ date }) {
           kind="stretch"
           title="Tonight’s stretch"
           onClose={() => setPlaying(false)}
-          onFinish={() => markStretched(date)}
+          onFinish={(did) => markStretched(date, did)}
           finishText={`${plan.items.length} stretches, ${mins} minutes. Lights out soon.`}
         />
       )}

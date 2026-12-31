@@ -7,10 +7,12 @@
 // keeps the low back in mind (leg days tend to leave it tight), and orders them
 // standing → kneeling → lying so you end on the floor, ready for bed.
 //
-// Everything here is back-friendly on purpose: no loaded or standing toe-touches, hamstrings
-// are stretched lying down with the back flat.
+// Training decides which muscles; variety.js decides which stretch for each one, so the same kind
+// of day doesn't get the same routine. The stretches themselves are in stretches.js.
 import { useMemo } from 'react';
 import { put, useRecord } from '../store.js';
+import { STRETCHES, STRETCH } from './stretches.js';
+import { chooser, hits, useVariety } from './variety.js';
 import { idFor } from './ids.js';
 import { addDays } from './dates.js';
 import { EXERCISES, DAYS } from './program.js';
@@ -66,56 +68,16 @@ const CARDIO = [
   [/elliptical|stair/i, 'cardio', [['quads', 0.6], ['calves', 0.6], ['hips', 0.5], ['glutes', 0.4]]],
 ];
 
-/**
- * The stretches. `secs` is per side when `sides` is true. `pos` orders the flow (0 standing,
- * 1 kneeling / all fours, 2 lying). Stretches sharing a `group` don't both make it in.
- */
-export const STRETCHES = [
-  { id: 'calf', name: 'Wall calf stretch', pos: 0, sides: true, secs: 30, t: { calves: 1 },
-    cue: 'Hands on the wall, back leg straight, heel down. Halfway through, bend the back knee a little to hit the lower calf.' },
-  { id: 'doorway', name: 'Doorway chest stretch', pos: 0, sides: true, secs: 30, t: { chest: 1, shoulders: 0.5, biceps: 0.3 },
-    cue: 'Forearm on the door frame at shoulder height, step through gently. Keep your ribs down.' },
-  { id: 'crossbody', name: 'Cross-body shoulder', pos: 0, sides: true, secs: 25, t: { shoulders: 1, back: 0.3 },
-    cue: 'Pull one arm across your chest at shoulder height. Keep that shoulder down, away from your ear.' },
-  { id: 'triceps', name: 'Overhead triceps stretch', pos: 0, sides: true, secs: 25, t: { triceps: 1, back: 0.3 },
-    cue: 'Hand reaches down your upper back; the other hand nudges the elbow back. Stand tall, don’t arch.' },
-  { id: 'biceps', name: 'Wall biceps stretch', pos: 0, sides: true, secs: 25, t: { biceps: 1, chest: 0.3, shoulders: 0.2 },
-    cue: 'Palm flat on the wall behind you at shoulder height, thumb up. Turn your body away slowly.' },
-
-  { id: 'couch', name: 'Couch stretch', group: 'hipflex', pos: 1, sides: true, secs: 45, t: { hips: 1, quads: 1 },
-    cue: 'Back knee against the couch or wall, shin up it, front foot planted. Squeeze the back glute and keep your ribs down. Don’t let your low back arch.' },
-  { id: 'hipflexor', name: 'Half-kneeling hip flexor', group: 'hipflex', pos: 1, sides: true, secs: 40, t: { hips: 1, quads: 0.4 },
-    cue: 'One knee down, tuck your pelvis under and squeeze that glute. Shift forward an inch. Reach the same-side arm up.' },
-  { id: 'frog', name: 'Frog stretch', pos: 1, sides: false, secs: 45, t: { adductors: 1, hips: 0.4, glutes: 0.2 },
-    cue: 'On all fours, slide your knees wide, ankles in line with knees. Rock your hips back slowly; stop before it pinches.' },
-  { id: 'lat', name: 'Couch lat stretch', pos: 1, sides: false, secs: 45, t: { back: 1, triceps: 0.5, shoulders: 0.4 },
-    cue: 'Kneel, elbows on the couch, palms together. Sink your hips back and let your chest drop between your arms.' },
-  { id: 'catcow', name: 'Cat-cow', pos: 1, sides: false, secs: 40, t: { lowback: 0.9, back: 0.4, core: 0.3 },
-    cue: 'Slow and easy: round up as you breathe out, let your belly drop as you breathe in. About 5 seconds each way.' },
-  { id: 'child', name: 'Child’s pose', pos: 1, sides: false, secs: 45, t: { lowback: 0.8, back: 0.7, shoulders: 0.3, glutes: 0.2 },
-    cue: 'Knees wide, sit back on your heels, arms long. Breathe into your low back. Walk your hands left and right for the sides.' },
-
-  { id: 'hamstring', name: 'Lying hamstring stretch', pos: 2, sides: true, secs: 40, t: { hamstrings: 1, calves: 0.3 },
-    cue: 'On your back, towel or band around one foot, leg up straight. Other leg flat on the floor. Back stays flat, no rounding.' },
-  { id: 'figure4', name: 'Figure-4 stretch', pos: 2, sides: true, secs: 40, t: { glutes: 1, hips: 0.3, lowback: 0.3 },
-    cue: 'On your back, ankle over the opposite knee. Pull that thigh toward you. Head and back stay down.' },
-  { id: 'ninety', name: '90/90 hip hold', pos: 2, sides: true, secs: 35, t: { glutes: 0.7, hips: 0.6, adductors: 0.4 },
-    cue: 'Sit with both knees bent at 90°, one in front, one to the side. Sit tall and lean gently over the front shin.' },
-  { id: 'twist', name: 'Lying twist', pos: 2, sides: true, secs: 30, t: { lowback: 0.7, glutes: 0.4, chest: 0.3, back: 0.3 },
-    cue: 'On your back, knees together, let them fall to one side. Arms out, look the other way. Let gravity do it.' },
-  { id: 'knees', name: 'Knees to chest', pos: 2, sides: false, secs: 40, t: { lowback: 1, glutes: 0.3 },
-    cue: 'On your back, hug both knees in and rock side to side a little. Easiest one for a tight low back.' },
-  { id: 'wall', name: 'Legs up the wall', pos: 2, sides: false, secs: 60, t: { hamstrings: 0.3, calves: 0.3, lowback: 0.3 }, calm: true,
-    cue: 'Hips near the wall, legs up it, arms out. Breathe slowly: 4 in, 6 out. A good one right before bed.' },
-];
-
 const GAP = 5; // seconds to get into each stretch (and to switch sides)
 const TARGET = 300;
-const MAX = 390; // a little over 5 minutes is fine (the hamstring stretch is always in)
+const MAX = 390; // a little over 5 minutes is fine (there's always a hamstring stretch)
 
 /** How long a routine takes, getting into position included. */
 export const stretchSecs = (s) => (s.sides ? s.secs * 2 + GAP : s.secs) + GAP;
 export const READY_SECS = GAP;
+
+/** Standing → kneeling → lying, calm ones last. */
+export const inFlow = (a, b) => a.pos - b.pos || (a.calm ? 1 : 0) - (b.calm ? 1 : 0) || STRETCHES.indexOf(STRETCH[a.id]) - STRETCHES.indexOf(STRETCH[b.id]);
 
 function addLoad(load, muscles, w) {
   for (const m of muscles) load[m] = (load[m] || 0) + w;
@@ -150,9 +112,10 @@ const UPPER = ['chest', 'back', 'shoulders'];
 
 /**
  * Builds the routine for the night of `date` from that day's and the day before's training.
+ * `nights` and `favs` (variety.js) are what you've stretched lately and your favorites.
  * Returns { items, secs, why, focus: [muscle labels], rest: bool }.
  */
-export function buildStretch({ date, sessions = [], cardio = [], health = [] }) {
+export function buildStretch({ date, sessions = [], cardio = [], health = [], nights = [], favs = [] }) {
   const yday = addDays(date, -1);
   const load = {};
   const why = { today: [], yday: [] };
@@ -214,36 +177,46 @@ export function buildStretch({ date, sessions = [], cardio = [], health = [] }) 
 
   const left = { ...load };
   const picked = [];
-  const groups = new Set();
   let secs = 0;
-  const score = (s) => Object.entries(s.t).reduce((a, [m, w]) => a + w * (left[m] || 0), 0) / Math.sqrt(stretchSecs(s) / 60);
-  const take = (best) => {
-    picked.push(best);
-    if (best.group) groups.add(best.group);
-    secs += stretchSecs(best);
+  const choose = chooser({ date, nights, favs });
+  const fits = (s) => !picked.includes(s) && !(s.group && picked.some((p) => p.group === s.group)) && secs + stretchSecs(s) <= MAX;
+  /** Adds a stretch for muscle `m`, if one fits. */
+  const add = (m) => {
+    const s = choose(STRETCHES.filter((x) => !x.calm && !x.desk && hits(x, m) && fits(x)), m, left);
+    if (!s) return false;
+    picked.push(s);
+    secs += stretchSecs(s);
     // Diminishing returns: a covered muscle counts for less next time.
-    for (const [m, w] of Object.entries(best.t)) left[m] = (left[m] || 0) * (1 - 0.7 * w);
+    for (const [k, w] of Object.entries(s.t)) left[k] = (left[k] || 0) * (1 - 0.7 * w);
+    return true;
   };
-  // Every night gets the lying hamstring stretch.
-  take(STRETCHES.find((x) => x.id === 'hamstring'));
-  // A real upper-body day gets at least one upper stretch, even when the legs are the bigger load.
-  const upper = UPPER.filter((m) => load[m] >= 1.5).sort((a, b) => load[b] - load[a])[0];
-  if (upper) take(STRETCHES.filter((s) => (s.t[upper] || 0) >= 0.7).reduce((a, b) => (score(b) > score(a) ? b : a)));
-  for (;;) {
-    const options = STRETCHES.filter((s) => !picked.includes(s) && !(s.group && groups.has(s.group)) && !s.calm && secs + stretchSecs(s) <= MAX);
-    if (!options.length) break;
-    const best = options.reduce((a, b) => (score(b) > score(a) ? b : a));
-    if (secs >= TARGET - 20 || score(best) <= 0) break;
-    take(best);
+  const covered = (m) => picked.some((p) => hits(p, m));
+  const byNeed = (ms) => [...ms].sort((a, b) => (left[b] || 0) - (left[a] || 0));
+
+  // Every night gets a hamstring stretch, lying down.
+  add('hamstrings');
+  // Then what you worked hardest, something for the low back after legs, and at least one upper
+  // stretch on a real upper-body day even when the legs are the bigger load.
+  const main = byNeed(Object.keys(MUSCLES)).find((m) => m !== 'core' && !covered(m));
+  if (main) add(main);
+  if (legLoad > 1.5 && !covered('lowback')) add('lowback');
+  const upper = byNeed(UPPER.filter((m) => load[m] >= 1.5))[0];
+  if (upper && !UPPER.some(covered)) add(upper);
+  // Fill the time, one muscle after another. A muscle gets a second stretch only once nothing else fits.
+  while (secs < TARGET - 20) {
+    const order = byNeed(Object.keys(MUSCLES));
+    if (!order.filter((m) => !covered(m)).some(add) && !order.some(add)) break;
   }
-  // Room left over: end on legs up the wall.
-  const calm = STRETCHES.find((s) => s.calm);
-  if (secs + stretchSecs(calm) <= MAX && secs < TARGET) {
-    picked.push(calm);
-    secs += stretchSecs(calm);
+  // Room left over: end on a calm one.
+  if (secs < TARGET) {
+    const calm = choose(STRETCHES.filter((s) => s.calm && fits(s)), 'lowback', left);
+    if (calm) {
+      picked.push(calm);
+      secs += stretchSecs(calm);
+    }
   }
 
-  const items = picked.sort((a, b) => a.pos - b.pos || STRETCHES.indexOf(a) - STRETCHES.indexOf(b));
+  const items = picked.sort(inFlow);
   return { items, secs, why, focus, rest };
 }
 
@@ -262,7 +235,8 @@ export function useStretch(date) {
   const sessions = useSessions();
   const cardio = useCardio();
   const health = useHealthWorkouts();
-  return useMemo(() => buildStretch({ date, sessions, cardio, health }), [date, sessions, cardio, health]);
+  const { nights, favs } = useVariety(date);
+  return useMemo(() => buildStretch({ date, sessions, cardio, health, nights, favs }), [date, sessions, cardio, health, nights, favs]);
 }
 
 /** One `stretch` record per night you finish the routine. */
@@ -273,6 +247,7 @@ export function useStretched(date) {
   return !!(rec && rec.at);
 }
 
-export function markStretched(date) {
-  put('stretch', { id: stretchId(date), date, at: new Date().toISOString() });
+/** `items`: what you did, so the next nights can switch it up. */
+export function markStretched(date, items = []) {
+  put('stretch', { id: stretchId(date), date, moves: items.map((x) => x.id), at: new Date().toISOString() });
 }

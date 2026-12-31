@@ -471,6 +471,12 @@
 .rp.paused .rp-phase { background: var(--track); color: var(--muted); }
 .rp-title { margin: 6px 0 0; font: var(--display-weight) calc(30px * var(--display-scale, 1))/1.05 var(--display); letter-spacing: var(--display-tracking); text-wrap: balance; animation: stepIn 0.24s var(--ease-out) both; }
 .rp-targets { font-size: 14px; color: var(--muted); }
+.rp-name { display: flex; align-items: flex-start; gap: 12px; }
+.rp-name > div { flex: 1; min-width: 0; }
+.rp-name .fav-btn { margin-top: 2px; }
+[data-skin='glow'] .rp-name > div { padding-left: 58px; } /* keeps the name centered beside the heart */
+[data-skin='glow'] .rp-name:not(:has(.fav-btn)) > div { padding-left: 0; }
+[data-skin] :is(.fav-btn, .fav-mark) { --fav: var(--k, var(--k-st)); }
 .rp-clock { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 10px; }
 .rp-time { font: var(--display-weight) calc(84px * var(--display-scale, 1))/0.9 var(--display); letter-spacing: -0.045em; font-variant-numeric: tabular-nums; }
 .rp.ready .rp-time { color: var(--muted); }

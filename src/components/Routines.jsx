@@ -4,6 +4,8 @@ import { useSessions } from '../lib/data.js';
 import { todayISO } from '../lib/dates.js';
 import { MUSCLES, READY_SECS } from '../lib/stretch.js';
 import { PRESETS, ACTIVITIES, presetItems, routineMeta, routineSecs, buildAdaptive, logRoutine } from '../lib/routines.js';
+import { STRETCHES } from '../lib/stretches.js';
+import { toggleFavorite, useFavorites, useVariety } from '../lib/variety.js';
 import { haptic } from '../lib/haptics.js';
 import { toast } from '../lib/toast.js';
 import { Icon, Sheet } from './ui.jsx';
@@ -102,6 +104,46 @@ function RoutineShape({ items, children }) {
   return <><div className="ws-text">{children}</div><RoutineBars items={items} /></>;
 }
 
+/* ---------- Favorites ---------- */
+
+/** Tap to favorite a stretch. It counts from tomorrow, so what you're doing now stays put. */
+export function FavButton({ stretch, size = 22, small = false }) {
+  const on = useFavorites().has(stretch.id);
+  return (
+    <button
+      type="button"
+      className={`fav-btn${on ? ' on' : ''}${small ? ' sm' : ''}`}
+      aria-pressed={on}
+      aria-label={`Favorite ${stretch.name}`}
+      onClick={() => haptic(toggleFavorite(stretch.id) ? 'success' : 'tick')}
+    >
+      <Icon name="heart" size={size} />
+    </button>
+  );
+}
+
+/** Your favorites, so you can take one off without waiting for it to come up. */
+function FavoriteList() {
+  const favs = useFavorites();
+  // Ones you un-heart here stay until the sheet closes, in case it was a slip.
+  const [shown] = useState(() => STRETCHES.filter((s) => favs.has(s.id)));
+  if (!shown.length) return null;
+  return (
+    <div className="rt-group">
+      <div className="rt-label">Your favorites</div>
+      <ul className="st-list fav-list">
+        {shown.map((s) => (
+          <li key={s.id}>
+            <span className="st-name">{s.name}</span>
+            <span className="st-hold">{Object.keys(s.t).slice(0, 1).map((m) => MUSCLES[m])}</span>
+            <FavButton stretch={s} size={19} small />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /* ---------- The card: build your own, or pick one ---------- */
 
 /** Warm-ups and stretches on Today and Train. Evenings open on stretches, the rest of the day on warm-ups. */
@@ -110,6 +152,7 @@ export default function RoutinesCard({ kind: startKind = null }) {
   const [open, setOpen] = useState(null); // a preset
   const [adapt, setAdapt] = useState(false);
   const list = PRESETS.filter((p) => p.kind === kind);
+  const variety = useVariety(todayISO());
 
   return (
     <section className="card rt-card" aria-labelledby="rt-h">
@@ -123,7 +166,7 @@ export default function RoutinesCard({ kind: startKind = null }) {
       </div>
       <AdaptButton kind={kind} onClick={() => setAdapt(true)} />
       <RoutineTiles list={list} onPick={setOpen} />
-      {open && <RoutineSheet routine={{ ...open, items: presetItems(open) }} onClose={() => setOpen(null)} />}
+      {open && <RoutineSheet routine={{ ...open, items: presetItems(open, variety) }} onClose={() => setOpen(null)} />}
       {adapt && <AdaptiveSheet kind={kind} onClose={() => setAdapt(false)} />}
     </section>
   );
@@ -144,6 +187,7 @@ function AdaptButton({ kind, onClick }) {
 
 function RoutineTiles({ list, onPick }) {
   const skin = useSkin();
+  const variety = useVariety(todayISO());
   const groups = [
     ['activity', 'For an activity'],
     ['sore', 'For sore or tight spots'],
@@ -155,14 +199,17 @@ function RoutineTiles({ list, onPick }) {
       <div key={cat} className="rt-group">
         <div className="rt-label">{label}</div>
         <div className="rt-row">
-          {items.map((p, i) => (
+          {items.map((p, i) => {
+            const moves = presetItems(p, variety);
+            return (
             <button key={p.id} className="rt-tile" style={{ '--hue': p.hue, '--i': i }} onClick={() => { haptic('tick'); onPick(p); }}>
               <span className="rt-tile-ic"><Icon name={p.icon} size={18} /></span>
               <b>{p.name}</b>
-              {skin && <RoutineBars items={presetItems(p)} mini />}
-              <span className="rt-tile-meta">{routineMeta(presetItems(p), p.kind)}</span>
+              {skin && <RoutineBars items={moves} mini />}
+              <span className="rt-tile-meta">{routineMeta(moves, p.kind)}</span>
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
     );
@@ -172,12 +219,14 @@ function RoutineTiles({ list, onPick }) {
 /** Every preset of one kind in a sheet (from the workout's warm-up card or tonight's stretch). */
 export function LibrarySheet({ kind, onClose, onWarmDone, prefillSore }) {
   const [open, setOpen] = useState(null);
+  const variety = useVariety(todayISO());
   const [adapt, setAdapt] = useState(false);
   return (
     <Sheet title={kind === 'warm' ? 'Pick a warm-up' : 'Pick a stretch'} onClose={onClose}>
       <AdaptButton kind={kind} onClick={() => setAdapt(true)} />
       <RoutineTiles list={PRESETS.filter((p) => p.kind === kind)} onPick={setOpen} />
-      {open && <RoutineSheet routine={{ ...open, items: presetItems(open) }} onClose={() => setOpen(null)} onWarmDone={onWarmDone} />}
+      {kind === 'stretch' && <FavoriteList />}
+      {open && <RoutineSheet routine={{ ...open, items: presetItems(open, variety) }} onClose={() => setOpen(null)} onWarmDone={onWarmDone} />}
       {adapt && <AdaptiveSheet kind={kind} prefillSore={prefillSore} onClose={() => setAdapt(false)} onWarmDone={onWarmDone} />}
     </Sheet>
   );
@@ -223,8 +272,8 @@ export function RoutineSheet({ routine, onClose, onWarmDone }) {
           title={routine.name}
           hue={hue}
           onClose={() => { setPlaying(false); onClose(); }}
-          onFinish={() => {
-            const covered = logRoutine({ kind, name: routine.name, items });
+          onFinish={(did) => {
+            const covered = logRoutine({ kind, name: routine.name, items: did });
             if (kind === 'warm' && onWarmDone) onWarmDone(covered);
           }}
         />
@@ -233,12 +282,16 @@ export function RoutineSheet({ routine, onClose, onWarmDone }) {
   );
 }
 
+/** A small heart next to a favorite's name in a list. */
+export const FavMark = () => <span className="fav-mark" role="img" aria-label="Favorite"><Icon name="heart" size={13} /></span>;
+
 function RoutineList({ items, kind }) {
+  const favs = useFavorites();
   return (
     <ol className={`st-list rt-list${kind === 'warm' ? ' warm' : ''}`}>
       {items.map((s) => (
         <li key={s.id}>
-          <span className="st-name">{s.name}{s.covers && kind === 'warm' ? <i className="rt-ess" title="Part of your program warm-up" /> : null}</span>
+          <span className="st-name">{s.name}{s.covers && kind === 'warm' ? <i className="rt-ess" title="Part of your program warm-up" /> : null}{kind === 'stretch' && favs.has(s.id) && <FavMark />}</span>
           <span className="st-hold">{holdText(s)}</span>
         </li>
       ))}
@@ -273,11 +326,12 @@ export function AdaptiveSheet({ kind: startKind, onClose, prefillSore = null, ac
   const [mins, setMins] = useState(() => (mem.mins && mem.mins[startKind]) || (startKind === 'warm' ? 8 : 10));
   const [playing, setPlaying] = useState(false);
   const fromCheck = !!(prefillSore || todaySore);
+  const variety = useVariety(todayISO());
 
   // Tightness, activity and length carry over to next time (tightness tends to stick around; soreness is today's).
   const remember = (changes) => saveSettings({ routineAdapt: { ...mem, ...changes } });
 
-  const plan = useMemo(() => buildAdaptive({ kind, sore, tight, mins, activity }), [kind, sore, tight, mins, activity]);
+  const plan = useMemo(() => buildAdaptive({ kind, sore, tight, mins, activity, variety }), [kind, sore, tight, mins, activity, variety]);
   const vals = mode === 'sore' ? sore : tight;
   const tap = (m) => {
     const v = ((Number(vals[m]) || 0) + 1) % 4;
@@ -382,8 +436,8 @@ export function AdaptiveSheet({ kind: startKind, onClose, prefillSore = null, ac
           title={name}
           hue={hue}
           onClose={() => { setPlaying(false); onClose(); }}
-          onFinish={() => {
-            const covered = logRoutine({ kind, name, items: plan.items });
+          onFinish={(did) => {
+            const covered = logRoutine({ kind, name, items: did });
             if (kind === 'warm' && onWarmDone) onWarmDone(covered);
           }}
         />
@@ -422,14 +476,16 @@ function stepsOf(items, kind) {
 }
 
 /**
- * Plays a routine with a timer per move. `onFinish` runs once when the last move ends.
+ * Plays a routine with a timer per move. `onFinish(items)` runs once when the last move ends.
  * Used by every warm-up and stretch, tonight's included.
  *
  * It runs on the real clock, not on ticks: iPhone freezes the page when the screen locks or you
  * switch apps, so the routine keeps going anyway and catches up when you come back. While the
  * app is out of sight, each step (rest, what's next, switch sides, done) arrives as a notification.
  */
-export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, onFinish, finishText }) {
+export function RoutinePlayer({ items: given, kind = 'stretch', title, hue, onClose, onFinish, finishText }) {
+  // What you started is what you finish, even if a sync changes the plan behind it.
+  const [items] = useState(given);
   const steps = useMemo(() => stepsOf(items, kind), [items, kind]);
   // When each step starts, in seconds from the start of the routine.
   const starts = useMemo(() => {
@@ -517,7 +573,7 @@ export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, on
   useEffect(() => {
     if (!over || finished) return;
     setFinished(true);
-    onFinish && onFinish();
+    onFinish && onFinish(items);
     haptic('big');
     toast(kind === 'warm' ? 'Warmed up. Go get it.' : 'Stretch done.');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -615,8 +671,13 @@ export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, on
             <span className="rp-phase">{paused ? 'Paused' : step.label}</span>
             <span>{step.i + 1} of {items.length}</span>
           </div>
-          <h2 className="rp-title" key={step.i}>{step.s.name}</h2>
-          {targets && <div className="rp-targets">{targets}</div>}
+          <div className="rp-name">
+            <div>
+              <h2 className="rp-title" key={step.i}>{step.s.name}</h2>
+              {targets && <div className="rp-targets">{targets}</div>}
+            </div>
+            {kind === 'stretch' && <FavButton key={step.s.id} stretch={step.s} />}
+          </div>
           {skin === 'glow' ? (
             <RoutineDial items={items} t={holdSecs + inHold} full>{time}</RoutineDial>
           ) : (
@@ -662,6 +723,7 @@ export function RoutinePlayer({ items, kind = 'stretch', title, hue, onClose, on
         <div className="eyebrow st-phase">{step.label}</div>
         <h2 className="st-title" key={`${step.i}`}>{step.s.name}</h2>
         <div className="st-targets">{Object.keys(step.s.t).slice(0, 3).map((m) => MUSCLES[m]).filter(Boolean).join(' · ')}</div>
+        {kind === 'stretch' && <FavButton key={step.s.id} stretch={step.s} />}
         <div className="st-ring" style={{ '--p': pct }} role="timer" aria-live="off">
           <span className="st-time">{clock(left)}</span>
         </div>
